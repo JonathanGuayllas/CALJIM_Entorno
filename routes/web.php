@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\JornadaController;
+use App\Http\Controllers\MaquinariaController;
 use App\Http\Controllers\MaterialController;
 use App\Http\Controllers\PedidoController;
 use App\Http\Controllers\SeguimientoController;
@@ -37,4 +39,19 @@ Route::middleware('auth')->group(function () {
     Route::get('/seguimiento', [SeguimientoController::class, 'index'])->name('seguimiento.index');
     Route::get('/seguimiento/datos/{pedido}', [SeguimientoController::class, 'datosGps'])->name('seguimiento.datos');
     Route::post('/seguimiento/registrar', [SeguimientoController::class, 'registrar'])->name('seguimiento.registrar');
+
+    // Módulo 3: Flota, Equipos y Mantenimiento (RF-06, RF-07)
+    Route::get('/flota', [MaquinariaController::class, 'index'])->name('flota.index');
+    Route::post('/flota', [MaquinariaController::class, 'store'])->name('flota.store');
+    Route::patch('/flota/{maquinaria}', [MaquinariaController::class, 'updateEstado'])->name('flota.update');
+    Route::post('/flota/mantenimiento', [MaquinariaController::class, 'storeMantenimiento'])->name('flota.mantenimiento.store');
+    Route::patch('/flota/mantenimiento/{mantenimiento}/completar', [MaquinariaController::class, 'completarMantenimiento'])->name('flota.mantenimiento.completar');
+
+    // Módulo 4: Talento Humano, Jornadas y Nómina (RF-08, RF-09)
+    Route::get('/jornadas', [JornadaController::class, 'index'])->name('jornadas.index');
+    Route::post('/jornadas/ingreso', [JornadaController::class, 'registrarIngreso'])->name('jornadas.ingreso');
+    Route::patch('/jornadas/{jornada}/salida', [JornadaController::class, 'registrarSalida'])->name('jornadas.salida');
+    Route::post('/jornadas/liquidar', [JornadaController::class, 'liquidarNomina'])->name('jornadas.liquidar');
+    Route::get('/jornadas/nomina/{liquidacion}/pdf', [JornadaController::class, 'nominaPdf'])->name('jornadas.nomina.pdf');
+    Route::get('/jornadas/exportar-csv', [JornadaController::class, 'exportCsv'])->name('jornadas.csv');
 });

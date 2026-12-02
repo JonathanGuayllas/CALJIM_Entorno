@@ -29,21 +29,19 @@
                 <img src="{{ asset('img/icon-menu-mark.svg') }}" width="20" height="20" alt="">
                 <span>Rastreo GPS</span>
             </a>
-            <span class="dash-nav-item disabled">
+            <a href="{{ route('flota.index') }}" class="dash-nav-item {{ request()->routeIs('flota.*') ? 'active' : '' }}">
                 <img src="{{ asset('img/icon-menu-mark.svg') }}" width="20" height="20" alt="">
                 <span>Flota y equipos</span>
-                <span class="dash-nav-soon">Pronto</span>
-            </span>
+            </a>
             <span class="dash-nav-item disabled">
                 <img src="{{ asset('img/icon-menu-mark.svg') }}" width="20" height="20" alt="">
                 <span>Personal y clientes</span>
                 <span class="dash-nav-soon">Pronto</span>
             </span>
-            <span class="dash-nav-item disabled">
+            <a href="{{ route('jornadas.index') }}" class="dash-nav-item {{ request()->routeIs('jornadas.*') ? 'active' : '' }}">
                 <img src="{{ asset('img/icon-menu-mark.svg') }}" width="20" height="20" alt="">
                 <span>Jornadas y reportes</span>
-                <span class="dash-nav-soon">Pronto</span>
-            </span>
+            </a>
         @elseif($usuario->rol === 'operario')
             <a href="{{ route('inventario.index') }}" class="dash-nav-item {{ request()->routeIs('inventario.*') ? 'active' : '' }}">
                 <img src="{{ asset('img/icon-menu-mark.svg') }}" width="20" height="20" alt="">
@@ -57,11 +55,14 @@
                 <img src="{{ asset('img/icon-menu-mark.svg') }}" width="20" height="20" alt="">
                 <span>Ruta GPS</span>
             </a>
-            <span class="dash-nav-item disabled">
+            <a href="{{ route('jornadas.index') }}" class="dash-nav-item {{ request()->routeIs('jornadas.*') ? 'active' : '' }}">
                 <img src="{{ asset('img/icon-menu-mark.svg') }}" width="20" height="20" alt="">
                 <span>Mi jornada</span>
-                <span class="dash-nav-soon">Pronto</span>
-            </span>
+            </a>
+            <a href="{{ route('flota.index') }}" class="dash-nav-item {{ request()->routeIs('flota.*') ? 'active' : '' }}">
+                <img src="{{ asset('img/icon-menu-mark.svg') }}" width="20" height="20" alt="">
+                <span>Flota y equipos</span>
+            </a>
             <span class="dash-nav-item disabled">
                 <img src="{{ asset('img/icon-menu-mark.svg') }}" width="20" height="20" alt="">
                 <span>Mis datos</span>
