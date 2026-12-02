@@ -2,6 +2,8 @@
 
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\MaterialController;
+use App\Http\Controllers\PedidoController;
+use App\Http\Controllers\SeguimientoController;
 use Illuminate\Support\Facades\Route;
 
 // 1. Pantalla Principal + Modal de Logueo y Registro de CALJIM (Diseño Figma)
@@ -17,10 +19,22 @@ Route::get('/captcha', [AuthController::class, 'captcha'])->name('captcha.svg');
 Route::get('/demo-login/{perfil}', [AuthController::class, 'demoLogin'])->name('login.demo');
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
-// Módulo 1: Materiales e Inventario (RF-01, RF-02) protegido por sesión autenticada
+// Módulos operativos protegidos por sesión autenticada (RBAC)
 Route::middleware('auth')->group(function () {
+    // Módulo 1: Materiales e Inventario (RF-01, RF-02)
     Route::get('/inventario', [MaterialController::class, 'index'])->name('inventario.index');
     Route::post('/inventario', [MaterialController::class, 'store'])->name('inventario.store');
     Route::put('/inventario/{material}', [MaterialController::class, 'update'])->name('inventario.update');
     Route::delete('/inventario/{material}', [MaterialController::class, 'destroy'])->name('inventario.destroy');
+
+    // Módulo 2 (Parte A): Gestión de Pedidos Tripartito (RF-03)
+    Route::get('/pedidos', [PedidoController::class, 'index'])->name('pedidos.index');
+    Route::get('/pedidos/nuevo', [PedidoController::class, 'create'])->name('pedidos.create');
+    Route::post('/pedidos', [PedidoController::class, 'store'])->name('pedidos.store');
+    Route::patch('/pedidos/{pedido}', [PedidoController::class, 'updateEstado'])->name('pedidos.update');
+    Route::get('/pedidos/exportar-csv', [PedidoController::class, 'exportCsv'])->name('pedidos.csv');
+    // Módulo 2 (Parte B): Telemetría, Mapas Satelitales y Rastreo GPS (RF-04, RF-05)
+    Route::get('/seguimiento', [SeguimientoController::class, 'index'])->name('seguimiento.index');
+    Route::get('/seguimiento/datos/{pedido}', [SeguimientoController::class, 'datosGps'])->name('seguimiento.datos');
+    Route::post('/seguimiento/registrar', [SeguimientoController::class, 'registrar'])->name('seguimiento.registrar');
 });

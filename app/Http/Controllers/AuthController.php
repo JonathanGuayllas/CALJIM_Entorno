@@ -71,7 +71,7 @@ class AuthController extends Controller
     }
 
     /**
-     * Muestra 1. Pantalla Principal (Figma 53:355) con el modal de Logueo / Crear Cuenta (58:1112 y 58:1244).
+     * Muestra 1. Pantalla Principal.
      */
     public function showLogin(Request $request)
     {
@@ -101,8 +101,12 @@ class AuthController extends Controller
 
         if ($modoInicial !== 'recuperar') {
             $request->session()->forget([
-                'rec_usuario_id', 'rec_codigo', 'rec_codigo_demo',
-                'rec_destino', 'rec_expira', 'rec_verificado',
+                'rec_usuario_id',
+                'rec_codigo',
+                'rec_codigo_demo',
+                'rec_destino',
+                'rec_expira',
+                'rec_verificado',
             ]);
         }
 
@@ -134,11 +138,13 @@ class AuthController extends Controller
             'password.required' => 'Ingresa tu contraseña.',
         ]);
 
-        if (Auth::attempt([
-            'email' => $credenciales['email'],
-            'password' => $credenciales['password'],
-            'estado' => 1,
-        ])) {
+        if (
+            Auth::attempt([
+                'email' => $credenciales['email'],
+                'password' => $credenciales['password'],
+                'estado' => 1,
+            ])
+        ) {
             $request->session()->regenerate();
             return redirect()->intended(route('inventario.index'));
         }
