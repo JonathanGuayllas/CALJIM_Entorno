@@ -2833,3 +2833,63 @@ body {
         grid-template-columns: 1fr;
     }
 }
+
+
+/* =========================================================================
+   INDICADOR VISUAL DE COMBUSTIBLE EN FLOTA (BARRA DE COLORES + % ARRIBA)
+   ========================================================================= */
+.fuel-wrap {
+    background: #f8fafc;
+    border: 1px solid #e7eaf0;
+    border-radius: 12px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.fuel-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11px;
+    color: #475569;
+}
+
+.fuel-pct {
+    font-size: 11px;
+    font-weight: 800;
+    padding: 2px 8px;
+    border-radius: 999px;
+}
+
+.fuel-pct.ok { background: #dcfce7; color: #15803d; }
+.fuel-pct.mid { background: #fef3c7; color: #b45309; }
+.fuel-pct.low { background: #fee2e2; color: #b91c1c; }
+
+.fuel-bar-track {
+    position: relative;
+    height: 11px;
+    border-radius: 999px;
+    background: #e2e8f0;
+    overflow: hidden;
+}
+
+.fuel-bar-fill {
+    height: 100%;
+    border-radius: 999px;
+    transition: width 0.25s ease;
+}
+
+.fuel-bar-fill.ok { background: linear-gradient(90deg, #16a34a, #22c55e); }
+.fuel-bar-fill.mid { background: linear-gradient(90deg, #d97706, #f59e0b); }
+.fuel-bar-fill.low { background: linear-gradient(90deg, #dc2626, #ef4444); }
+
+.fuel-scale {
+    display: flex;
+    justify-content: space-between;
+    font-size: 9px;
+    font-weight: 700;
+    color: #94a3b8;
+    letter-spacing: 0.4px;
+}

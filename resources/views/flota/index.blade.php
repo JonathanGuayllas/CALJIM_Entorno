@@ -85,6 +85,9 @@
                             $restante = $prox - $actual;
                             $pct = min(100, max(5, round(($actual / $prox) * 100)));
                             $enAlerta = $restante <= 50;
+                            $fuel = min(100, max(0, (int) ($maq->nivel_combustible ?? 80)));
+                            $fuelCls = $fuel >= 60 ? 'ok' : ($fuel >= 30 ? 'mid' : 'low');
+                            $fuelLbl = $fuel >= 60 ? 'Óptimo' : ($fuel >= 30 ? 'Medio' : 'Bajo');
                         @endphp
                         <article class="flota-card">
                             <div class="flota-card-top">
@@ -116,6 +119,21 @@
                                         mantenimiento.
                                     </div>
                                 @endif
+                            </div>
+
+                            <div class="fuel-wrap">
+                                <div class="fuel-head">
+                                    <span>Combustible</span>
+                                    <span class="fuel-pct {{ $fuelCls }}">{{ $fuel }}% · {{ $fuelLbl }}</span>
+                                </div>
+                                <div class="fuel-bar-track" title="Nivel de combustible: {{ $fuel }}%">
+                                    <div class="fuel-bar-fill {{ $fuelCls }}" style="width: {{ $fuel }}%;"></div>
+                                </div>
+                                <div class="fuel-scale">
+                                    <span>E</span>
+                                    <span>1/2</span>
+                                    <span>F</span>
+                                </div>
                             </div>
 
                             <div class="flota-actions">
@@ -322,6 +340,11 @@
                             <input type="number" id="est_prox" name="proximo_mantenimiento_hrs" class="mat-input" min="1"
                                 step="1" required>
                         </div>
+                        <div class="auth-field pedido-col-full">
+                            <label for="est_fuel" class="auth-label">Nivel de combustible (%)</label>
+                            <input type="number" id="est_fuel" name="nivel_combustible" class="mat-input" min="0"
+                                max="100" step="1" required>
+                        </div>
                     </div>
 
                     <button type="submit" class="auth-submit-btn" style="height:48px; margin-top:18px;">
@@ -378,9 +401,14 @@
                             <input type="number" name="horometro_actual" class="mat-input" value="0" min="0" step="1"
                                 required>
                         </div>
-                        <div class="auth-field pedido-col-full">
+                        <div class="auth-field">
                             <label class="auth-label">Próximo mantenimiento (h)</label>
                             <input type="number" name="proximo_mantenimiento_hrs" class="mat-input" value="250" min="1"
+                                step="1" required>
+                        </div>
+                        <div class="auth-field">
+                            <label class="auth-label">Nivel de combustible (%)</label>
+                            <input type="number" name="nivel_combustible" class="mat-input" value="80" min="0" max="100"
                                 step="1" required>
                         </div>
                     </div>
@@ -415,6 +443,7 @@
             document.getElementById('est_estado').value = maq.estado;
             document.getElementById('est_horo').value = maq.horometro_actual;
             document.getElementById('est_prox').value = maq.proximo_mantenimiento_hrs;
+            document.getElementById('est_fuel').value = maq.nivel_combustible ?? 80;
             document.getElementById('modalEstadoBackdrop').classList.remove('hidden');
         }
     </script>

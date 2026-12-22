@@ -52,6 +52,7 @@ CREATE TABLE IF NOT EXISTS maquinarias (
     tarifa_hora_alquiler DECIMAL(10,2) NOT NULL DEFAULT 0.00,
     horometro_actual DECIMAL(10,2) NOT NULL DEFAULT 0.00,
     proximo_mantenimiento_hrs DECIMAL(10,2) NOT NULL DEFAULT 250.00,
+    nivel_combustible TINYINT UNSIGNED NOT NULL DEFAULT 80,
     estado ENUM('disponible', 'alquilado', 'en_ruta', 'en_mantenimiento') NOT NULL DEFAULT 'disponible',
     created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP

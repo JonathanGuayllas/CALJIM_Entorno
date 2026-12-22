@@ -17,6 +17,7 @@ class Maquinaria extends Model
         'tarifa_hora_alquiler',
         'horometro_actual',
         'proximo_mantenimiento_hrs',
+        'nivel_combustible',
         'estado',
     ];
 
@@ -27,6 +28,7 @@ class Maquinaria extends Model
             'tarifa_hora_alquiler' => 'decimal:2',
             'horometro_actual' => 'decimal:2',
             'proximo_mantenimiento_hrs' => 'decimal:2',
+            'nivel_combustible' => 'integer',
         ];
     }
 }

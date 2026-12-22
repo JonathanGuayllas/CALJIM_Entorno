@@ -85,6 +85,7 @@ class MaquinariaController extends Controller
             'tarifa_hora_alquiler' => ['required', 'numeric', 'min:0'],
             'horometro_actual' => ['required', 'numeric', 'min:0'],
             'proximo_mantenimiento_hrs' => ['required', 'numeric', 'min:1'],
+            'nivel_combustible' => ['nullable', 'integer', 'min:0', 'max:100'],
         ], [
             'codigo_placa.unique' => 'Ya existe una maquinaria con ese código o placa.',
             'nombre.required' => 'Ingresa el nombre de la maquinaria.',
@@ -99,6 +100,7 @@ class MaquinariaController extends Controller
             'tarifa_hora_alquiler' => $datos['tarifa_hora_alquiler'],
             'horometro_actual' => $datos['horometro_actual'],
             'proximo_mantenimiento_hrs' => $datos['proximo_mantenimiento_hrs'],
+            'nivel_combustible' => $datos['nivel_combustible'] ?? 80,
             'estado' => 'disponible',
         ]);
 
@@ -119,12 +121,14 @@ class MaquinariaController extends Controller
             'estado' => ['required', 'in:disponible,alquilado,en_ruta,en_mantenimiento'],
             'horometro_actual' => ['required', 'numeric', 'min:0'],
             'proximo_mantenimiento_hrs' => ['required', 'numeric', 'min:1'],
+            'nivel_combustible' => ['nullable', 'integer', 'min:0', 'max:100'],
         ]);
 
         $maquinaria->update([
             'estado' => $datos['estado'],
             'horometro_actual' => $datos['horometro_actual'],
             'proximo_mantenimiento_hrs' => $datos['proximo_mantenimiento_hrs'],
+            'nivel_combustible' => $datos['nivel_combustible'] ?? $maquinaria->nivel_combustible ?? 80,
         ]);
 
         return redirect()->route('flota.index')
