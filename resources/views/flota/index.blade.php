@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="es">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -9,6 +10,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ asset('css/estilos.css') }}?v={{ filemtime(public_path('css/estilos.css')) }}">
 </head>
+
 <body>
     <div class="dash-shell" data-node-id="78:1300">
         @include('partials.sidebar')
@@ -38,7 +40,8 @@
                     <div>
                         <div class="dash-eyebrow">— MANTENIMIENTO Y DISPONIBILIDAD (RF-06 / RF-07)</div>
                         <h1 class="dash-h1">Flota y equipos</h1>
-                        <p class="dash-sub">Control de disponibilidad, horómetro y mantenimientos preventivos o correctivos.</p>
+                        <p class="dash-sub">Control de disponibilidad, horómetro y mantenimientos preventivos o
+                            correctivos.</p>
                     </div>
 
                     <div class="dash-header-actions">
@@ -104,11 +107,13 @@
                                     <span>Próx. mant.: <strong>{{ number_format($prox, 0) }} h</strong></span>
                                 </div>
                                 <div class="horometro-bar">
-                                    <div class="horometro-fill {{ $enAlerta ? 'alerta' : '' }}" style="width: {{ $pct }}%;"></div>
+                                    <div class="horometro-fill {{ $enAlerta ? 'alerta' : '' }}" style="width: {{ $pct }}%;">
+                                    </div>
                                 </div>
                                 @if($enAlerta)
                                     <div style="font-size:10px; color:#b45309; font-weight:600;">
-                                        ⚠ Alerta preventiva: faltan {{ max(0, number_format($restante, 0)) }} h para mantenimiento.
+                                        ⚠ Alerta preventiva: faltan {{ max(0, number_format($restante, 0)) }} h para
+                                        mantenimiento.
                                     </div>
                                 @endif
                             </div>
@@ -131,7 +136,8 @@
                 <section class="inv-card">
                     <div class="inv-card-top">
                         <h2 class="inv-card-title">Reportes de mantenimiento (Preventivo y Correctivo)</h2>
-                        <span class="inv-count">{{ $mantenimientos->count() }} {{ $mantenimientos->count() === 1 ? 'reporte' : 'reportes' }}</span>
+                        <span class="inv-count">{{ $mantenimientos->count() }}
+                            {{ $mantenimientos->count() === 1 ? 'reporte' : 'reportes' }}</span>
                     </div>
 
                     <div class="inv-table-wrap">
@@ -166,13 +172,15 @@
                                         <td>
                                             {{ $mant->fecha_programada?->format('d/m/Y') }}
                                             @if($mant->fecha_realizada)
-                                                <div style="font-size:10px; color:#059669;">Realizado: {{ $mant->fecha_realizada->format('d/m/Y') }}</div>
+                                                <div style="font-size:10px; color:#059669;">Realizado:
+                                                    {{ $mant->fecha_realizada->format('d/m/Y') }}</div>
                                             @endif
                                         </td>
                                         <td>
                                             <div>{{ $mant->descripcion_trabajo }}</div>
                                             @if($mant->repuestos_utilizados)
-                                                <div style="font-size:10px; color:#64748b;">Repuestos: {{ $mant->repuestos_utilizados }}</div>
+                                                <div style="font-size:10px; color:#64748b;">Repuestos:
+                                                    {{ $mant->repuestos_utilizados }}</div>
                                             @endif
                                         </td>
                                         <td><strong>${{ number_format($mant->costo_total, 2) }}</strong></td>
@@ -188,7 +196,8 @@
                                         @if($esAdmin)
                                             <td>
                                                 @if($mant->estado !== 'completado')
-                                                    <form action="{{ route('flota.mantenimiento.completar', $mant) }}" method="POST">
+                                                    <form action="{{ route('flota.mantenimiento.completar', $mant) }}"
+                                                        method="POST">
                                                         @csrf
                                                         @method('PATCH')
                                                         <button type="submit" class="btn-inv-edit">Completar</button>
@@ -220,7 +229,8 @@
             <div class="auth-header">
                 <div>
                     <h2 class="mat-modal-title">Reportar mantenimiento o falla</h2>
-                    <p class="mat-modal-sub">Registra intervenciones preventivas o correctivas en la tabla mantenimientos.</p>
+                    <p class="mat-modal-sub">Registra intervenciones preventivas o correctivas en la tabla
+                        mantenimientos.</p>
                 </div>
                 <button type="button" class="auth-close-btn" onclick="cerrarModal('modalMantBackdrop')">×</button>
             </div>
@@ -247,22 +257,26 @@
 
                     <div class="auth-field">
                         <label for="mant_fecha" class="auth-label">Fecha programada</label>
-                        <input type="date" id="mant_fecha" name="fecha_programada" class="mat-input" value="{{ date('Y-m-d') }}" required>
+                        <input type="date" id="mant_fecha" name="fecha_programada" class="mat-input"
+                            value="{{ date('Y-m-d') }}" required>
                     </div>
 
                     <div class="auth-field">
                         <label for="mant_costo" class="auth-label">Costo estimado ($)</label>
-                        <input type="number" id="mant_costo" name="costo_total" class="mat-input" value="0" min="0" step="0.01">
+                        <input type="number" id="mant_costo" name="costo_total" class="mat-input" value="0" min="0"
+                            step="0.01">
                     </div>
 
                     <div class="auth-field pedido-col-full">
                         <label for="mant_desc" class="auth-label">Descripción del trabajo o falla</label>
-                        <input type="text" id="mant_desc" name="descripcion_trabajo" class="mat-input" placeholder="Ej. Cambio de manguera hidráulica" required>
+                        <input type="text" id="mant_desc" name="descripcion_trabajo" class="mat-input"
+                            placeholder="Ej. Cambio de manguera hidráulica" required>
                     </div>
 
                     <div class="auth-field pedido-col-full">
                         <label for="mant_rep" class="auth-label">Repuestos utilizados (opcional)</label>
-                        <input type="text" id="mant_rep" name="repuestos_utilizados" class="mat-input" placeholder="Ej. Manguera 1/2 pulgada, aceite hidráulico">
+                        <input type="text" id="mant_rep" name="repuestos_utilizados" class="mat-input"
+                            placeholder="Ej. Manguera 1/2 pulgada, aceite hidráulico">
                     </div>
                 </div>
 
@@ -300,11 +314,13 @@
                         </div>
                         <div class="auth-field">
                             <label for="est_horo" class="auth-label">Horómetro actual (h)</label>
-                            <input type="number" id="est_horo" name="horometro_actual" class="mat-input" min="0" step="0.5" required>
+                            <input type="number" id="est_horo" name="horometro_actual" class="mat-input" min="0" step="0.5"
+                                required>
                         </div>
                         <div class="auth-field">
                             <label for="est_prox" class="auth-label">Próximo mantenimiento (h)</label>
-                            <input type="number" id="est_prox" name="proximo_mantenimiento_hrs" class="mat-input" min="1" step="1" required>
+                            <input type="number" id="est_prox" name="proximo_mantenimiento_hrs" class="mat-input" min="1"
+                                step="1" required>
                         </div>
                     </div>
 
@@ -335,7 +351,8 @@
                         </div>
                         <div class="auth-field">
                             <label class="auth-label">Nombre del equipo</label>
-                            <input type="text" name="nombre" class="mat-input" placeholder="Ej. Cargadora Frontal CAT" required>
+                            <input type="text" name="nombre" class="mat-input" placeholder="Ej. Cargadora Frontal CAT"
+                                required>
                         </div>
                         <div class="auth-field">
                             <label class="auth-label">Tipo</label>
@@ -353,15 +370,18 @@
                         </div>
                         <div class="auth-field">
                             <label class="auth-label">Tarifa alquiler ($ / h)</label>
-                            <input type="number" name="tarifa_hora_alquiler" class="mat-input" value="35" min="0" step="0.5" required>
+                            <input type="number" name="tarifa_hora_alquiler" class="mat-input" value="35" min="0" step="0.5"
+                                required>
                         </div>
                         <div class="auth-field">
                             <label class="auth-label">Horómetro actual (h)</label>
-                            <input type="number" name="horometro_actual" class="mat-input" value="0" min="0" step="1" required>
+                            <input type="number" name="horometro_actual" class="mat-input" value="0" min="0" step="1"
+                                required>
                         </div>
                         <div class="auth-field pedido-col-full">
                             <label class="auth-label">Próximo mantenimiento (h)</label>
-                            <input type="number" name="proximo_mantenimiento_hrs" class="mat-input" value="250" min="1" step="1" required>
+                            <input type="number" name="proximo_mantenimiento_hrs" class="mat-input" value="250" min="1"
+                                step="1" required>
                         </div>
                     </div>
 
@@ -399,4 +419,5 @@
         }
     </script>
 </body>
+
 </html>

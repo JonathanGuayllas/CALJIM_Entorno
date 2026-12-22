@@ -1,9 +1,12 @@
 <?php
 
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\FacturaController;
 use App\Http\Controllers\JornadaController;
 use App\Http\Controllers\MaquinariaController;
 use App\Http\Controllers\MaterialController;
+use App\Http\Controllers\MensajeController;
 use App\Http\Controllers\PedidoController;
 use App\Http\Controllers\SeguimientoController;
 use Illuminate\Support\Facades\Route;
@@ -54,4 +57,19 @@ Route::middleware('auth')->group(function () {
     Route::post('/jornadas/liquidar', [JornadaController::class, 'liquidarNomina'])->name('jornadas.liquidar');
     Route::get('/jornadas/nomina/{liquidacion}/pdf', [JornadaController::class, 'nominaPdf'])->name('jornadas.nomina.pdf');
     Route::get('/jornadas/exportar-csv', [JornadaController::class, 'exportCsv'])->name('jornadas.csv');
+
+    // Módulo 5 y Cierre Web V1: Analítica Chart.js (RF-12), Facturación DomPDF (RF-11), Mensajería (RF-10), Personal y Perfil
+    Route::get('/resumen', [DashboardController::class, 'resumen'])->name('resumen.index');
+    Route::get('/facturas', [FacturaController::class, 'index'])->name('facturas.index');
+    Route::post('/facturas', [FacturaController::class, 'store'])->name('facturas.store');
+    Route::patch('/facturas/{factura}', [FacturaController::class, 'updateEstado'])->name('facturas.update');
+    Route::get('/facturas/{factura}/pdf', [FacturaController::class, 'descargarPdf'])->name('facturas.pdf');
+    Route::get('/mensajes', [MensajeController::class, 'index'])->name('mensajes.index');
+    Route::post('/mensajes', [MensajeController::class, 'store'])->name('mensajes.store');
+    Route::patch('/mensajes/{mensaje}/leer', [MensajeController::class, 'marcarLeido'])->name('mensajes.leer');
+    Route::get('/usuarios', [DashboardController::class, 'usuarios'])->name('usuarios.index');
+    Route::post('/usuarios/operario', [DashboardController::class, 'storeOperario'])->name('usuarios.operario.store');
+    Route::patch('/usuarios/{usuarioTarget}/estado', [DashboardController::class, 'toggleEstado'])->name('usuarios.estado');
+    Route::get('/perfil', [DashboardController::class, 'perfil'])->name('perfil.index');
+    Route::put('/perfil', [DashboardController::class, 'updatePerfil'])->name('perfil.update');
 });

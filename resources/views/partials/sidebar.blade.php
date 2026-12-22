@@ -12,11 +12,10 @@
 
     <nav class="dash-nav">
         @if($usuario->rol === 'admin')
-            <span class="dash-nav-item disabled">
+            <a href="{{ route('resumen.index') }}" class="dash-nav-item {{ request()->routeIs('resumen.*') ? 'active' : '' }}">
                 <img src="{{ asset('img/icon-menu-mark.svg') }}" width="20" height="20" alt="">
                 <span>Resumen</span>
-                <span class="dash-nav-soon">Pronto</span>
-            </span>
+            </a>
             <a href="{{ route('pedidos.index') }}" class="dash-nav-item {{ request()->routeIs('pedidos.*') ? 'active' : '' }}">
                 <img src="{{ asset('img/icon-menu-mark.svg') }}" width="20" height="20" alt="">
                 <span>Pedidos</span>
@@ -33,14 +32,25 @@
                 <img src="{{ asset('img/icon-menu-mark.svg') }}" width="20" height="20" alt="">
                 <span>Flota y equipos</span>
             </a>
-            <span class="dash-nav-item disabled">
-                <img src="{{ asset('img/icon-menu-mark.svg') }}" width="20" height="20" alt="">
-                <span>Personal y clientes</span>
-                <span class="dash-nav-soon">Pronto</span>
-            </span>
             <a href="{{ route('jornadas.index') }}" class="dash-nav-item {{ request()->routeIs('jornadas.*') ? 'active' : '' }}">
                 <img src="{{ asset('img/icon-menu-mark.svg') }}" width="20" height="20" alt="">
-                <span>Jornadas y reportes</span>
+                <span>Jornadas y nómina</span>
+            </a>
+            <a href="{{ route('facturas.index') }}" class="dash-nav-item {{ request()->routeIs('facturas.*') ? 'active' : '' }}">
+                <img src="{{ asset('img/icon-menu-mark.svg') }}" width="20" height="20" alt="">
+                <span>Facturación</span>
+            </a>
+            <a href="{{ route('mensajes.index') }}" class="dash-nav-item {{ request()->routeIs('mensajes.*') ? 'active' : '' }}">
+                <img src="{{ asset('img/icon-menu-mark.svg') }}" width="20" height="20" alt="">
+                <span>Mensajería</span>
+            </a>
+            <a href="{{ route('usuarios.index') }}" class="dash-nav-item {{ request()->routeIs('usuarios.*') ? 'active' : '' }}">
+                <img src="{{ asset('img/icon-menu-mark.svg') }}" width="20" height="20" alt="">
+                <span>Personal y clientes</span>
+            </a>
+            <a href="{{ route('perfil.index') }}" class="dash-nav-item {{ request()->routeIs('perfil.*') ? 'active' : '' }}">
+                <img src="{{ asset('img/icon-menu-mark.svg') }}" width="20" height="20" alt="">
+                <span>Mis datos</span>
             </a>
         @elseif($usuario->rol === 'operario')
             <a href="{{ route('inventario.index') }}" class="dash-nav-item {{ request()->routeIs('inventario.*') ? 'active' : '' }}">
@@ -63,11 +73,14 @@
                 <img src="{{ asset('img/icon-menu-mark.svg') }}" width="20" height="20" alt="">
                 <span>Flota y equipos</span>
             </a>
-            <span class="dash-nav-item disabled">
+            <a href="{{ route('mensajes.index') }}" class="dash-nav-item {{ request()->routeIs('mensajes.*') ? 'active' : '' }}">
+                <img src="{{ asset('img/icon-menu-mark.svg') }}" width="20" height="20" alt="">
+                <span>Mensajería</span>
+            </a>
+            <a href="{{ route('perfil.index') }}" class="dash-nav-item {{ request()->routeIs('perfil.*') ? 'active' : '' }}">
                 <img src="{{ asset('img/icon-menu-mark.svg') }}" width="20" height="20" alt="">
                 <span>Mis datos</span>
-                <span class="dash-nav-soon">Pronto</span>
-            </span>
+            </a>
         @else
             <a href="{{ route('inventario.index') }}" class="dash-nav-item {{ request()->routeIs('inventario.*') ? 'active' : '' }}">
                 <img src="{{ asset('img/icon-menu-mark.svg') }}" width="20" height="20" alt="">
@@ -85,11 +98,18 @@
                 <img src="{{ asset('img/icon-menu-mark.svg') }}" width="20" height="20" alt="">
                 <span>Seguimiento</span>
             </a>
-            <span class="dash-nav-item disabled">
+            <a href="{{ route('facturas.index') }}" class="dash-nav-item {{ request()->routeIs('facturas.*') ? 'active' : '' }}">
+                <img src="{{ asset('img/icon-menu-mark.svg') }}" width="20" height="20" alt="">
+                <span>Mis facturas</span>
+            </a>
+            <a href="{{ route('mensajes.index') }}" class="dash-nav-item {{ request()->routeIs('mensajes.*') ? 'active' : '' }}">
+                <img src="{{ asset('img/icon-menu-mark.svg') }}" width="20" height="20" alt="">
+                <span>Mensajería</span>
+            </a>
+            <a href="{{ route('perfil.index') }}" class="dash-nav-item {{ request()->routeIs('perfil.*') ? 'active' : '' }}">
                 <img src="{{ asset('img/icon-menu-mark.svg') }}" width="20" height="20" alt="">
                 <span>Mis datos</span>
-                <span class="dash-nav-soon">Pronto</span>
-            </span>
+            </a>
         @endif
     </nav>
 

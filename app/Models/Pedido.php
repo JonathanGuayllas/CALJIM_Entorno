@@ -56,6 +56,11 @@ class Pedido extends Model
         return $this->hasMany(DetallePedidoMaquinaria::class, 'pedido_id');
     }
 
+    public function factura()
+    {
+        return $this->hasOne(Factura::class, 'pedido_id');
+    }
+
     /**
      * Calcula el valor referencial total del pedido (materiales + maquinaria + flete).
      */
