@@ -2901,6 +2901,20 @@ body {
 .dash-sidebar-v2 {
     background: #0e1729;
     padding: 24px 14px 18px 14px;
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    overflow-y: auto;
+    align-self: flex-start;
+    flex-shrink: 0;
+}
+
+@media (max-width: 900px) {
+    .dash-sidebar-v2 {
+        position: static;
+        height: auto;
+        overflow-y: visible;
+    }
 }
 
 .dash-brand-v2 {
@@ -4422,4 +4436,346 @@ body {
     background: #0f172a;
     border-color: #0f172a;
     color: #ffffff;
+}
+
+
+/* =========================================================================
+   FLOTA V2 (FILTROS, MINIATURA 3D 150px, COMBUSTIBLE, FRANJA MANTENIMIENTO)
+   ========================================================================= */
+.flota-page-v2 {
+    background: #f5f7fb;
+}
+
+.flota-content-v2 {
+    padding: 26px 30px 36px 30px;
+}
+
+.flota-header-v2 {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+}
+
+.flota-h1-v2 {
+    margin: 0;
+    font-size: 32px;
+    font-weight: 800;
+    color: #0b1629;
+    letter-spacing: -0.025em;
+}
+
+.flota-header-actions-v2 {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.btn-flota-outline {
+    height: 44px;
+    padding: 0 18px;
+    border: 1px solid #d7dfeb;
+    border-radius: 10px;
+    background: #ffffff;
+    color: #0f172a;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.15s ease;
+}
+
+.btn-flota-outline:hover {
+    background: #f1f5f9;
+}
+
+.flota-toolbar-v2 {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+}
+
+.flota-type-pills {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.flota-type-btn {
+    padding: 9px 14px;
+    border-radius: 9px;
+    border: 1px solid #d7dfeb;
+    background: #ffffff;
+    color: #0f172a;
+    font-size: 12px;
+    font-weight: 700;
+    text-decoration: none;
+    transition: background 0.15s ease, color 0.15s ease;
+}
+
+.flota-type-btn:hover {
+    background: #f1f5f9;
+}
+
+.flota-type-btn.active {
+    background: #0f172a;
+    border-color: #0f172a;
+    color: #ffffff;
+}
+
+.flota-search-group {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.flota-search-input {
+    width: 215px;
+    height: 40px;
+    border: 1px solid #d7dfeb;
+    border-radius: 9px;
+    background: #ffffff;
+    color: #0f172a;
+    font-family: inherit;
+    font-size: 12.5px;
+    padding: 0 12px;
+    outline: none;
+}
+
+.flota-state-select {
+    height: 40px;
+    border: 1px solid #d7dfeb;
+    border-radius: 9px;
+    background: #ffffff;
+    color: #0f172a;
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    padding: 0 12px;
+    outline: none;
+    cursor: pointer;
+}
+
+.flota-grid-v2 {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 18px;
+    margin-bottom: 18px;
+}
+
+.flota-card-v2 {
+    background: #ffffff;
+    border: 1px solid #e3e8f0;
+    border-radius: 14px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.flota-model-box {
+    position: relative;
+    height: 150px;
+    background: #eef2f7;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+}
+
+.flota-model-svg {
+    width: 90%;
+    height: 128px;
+}
+
+.flota-3d-badge {
+    position: absolute;
+    right: 10px;
+    bottom: 10px;
+    background: #ffffff;
+    color: #0f172a;
+    font-size: 10.5px;
+    font-weight: 800;
+    padding: 3px 8px;
+    border-radius: 6px;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.1);
+}
+
+.flota-card-body-v2 {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    flex: 1;
+}
+
+.flota-dot-status {
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.flota-dot-status.ok { color: #059669; }
+.flota-dot-status.warn { color: #b45309; }
+.flota-dot-status.err { color: #dc2626; }
+.flota-dot-status.info { color: #2f58d8; }
+
+.flota-name-v2 {
+    font-size: 16px;
+    font-weight: 800;
+    color: #0b1629;
+}
+
+.flota-meta-v2 {
+    font-size: 11.5px;
+    color: #64748b;
+}
+
+.flota-horo-line {
+    font-size: 12px;
+    color: #334155;
+    margin-top: 4px;
+}
+
+.flota-fuel-v2 {
+    margin: 6px 0 8px 0;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.flota-fuel-head-v2 {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    color: #334155;
+}
+
+.flota-fuel-head-v2 strong {
+    color: #0b1629;
+    font-weight: 800;
+}
+
+.flota-fuel-track-v2 {
+    height: 7px;
+    border-radius: 999px;
+    background: #e2e8f0;
+    overflow: hidden;
+}
+
+.flota-fuel-fill-v2 {
+    height: 100%;
+    border-radius: 999px;
+}
+
+.flota-fuel-fill-v2.ok { background: #0f7644; }
+.flota-fuel-fill-v2.mid { background: #b45309; }
+.flota-fuel-fill-v2.low { background: #b91c1c; }
+
+.flota-actions-v2 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: auto;
+}
+
+/* Franja inferior de mantenimiento */
+.flota-mant-banner {
+    background: #ffffff;
+    border: 1px solid #e3e8f0;
+    border-radius: 14px;
+    padding: 16px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+
+.flota-mant-banner.atrasado {
+    border-left: 4px solid #dc2626;
+}
+
+.flota-mant-banner.pendiente {
+    border-left: 4px solid #d97706;
+}
+
+.flota-mant-banner.realizado {
+    border-left: 4px solid #10b981;
+}
+
+.flota-mant-info {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.flota-mant-title-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-size: 13.5px;
+    color: #0b1629;
+}
+
+.flota-mant-sub {
+    font-size: 12px;
+    color: #64748b;
+}
+
+.flota-mant-actions {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+
+.flota-mant-actions form {
+    margin: 0;
+}
+
+.flota-link-reportes {
+    border: none;
+    background: transparent;
+    color: #2f58d8;
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+    text-decoration: underline;
+    padding: 0;
+}
+
+.flota-mant-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.flota-mant-pill.atrasado { background: #fee2e2; color: #b91c1c; }
+.flota-mant-pill.pendiente { background: #fef3c7; color: #b45309; }
+.flota-mant-pill.realizado { background: #dcfce7; color: #15803d; }
+
+@media (max-width: 1160px) {
+    .flota-grid-v2 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 720px) {
+    .flota-grid-v2 {
+        grid-template-columns: 1fr;
+    }
 }

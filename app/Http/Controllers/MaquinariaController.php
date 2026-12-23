@@ -45,9 +45,9 @@ class MaquinariaController extends Controller
     }
 
     /**
-     * Muestra la pantalla de Flota, Equipos y Mantenimientos (RF-06, RF-07).
+     * Muestra la pantalla de Flota, Equipos y Mantenimientos con filtros y estados visuales.
      */
-    public function index()
+    public function index(Request $request)
     {
         $usuario = Auth::user();
         if ($usuario->rol === 'cliente') {
@@ -56,15 +56,96 @@ class MaquinariaController extends Controller
 
         self::asegurarDatosIniciales();
 
-        $maquinarias = Maquinaria::orderBy('id', 'asc')->get();
+        $todasMaquinarias = Maquinaria::orderBy('id', 'asc')->get();
+
+        $tipoFiltro = strtolower(trim((string) $request->query('tipo', 'todos')));
+        $estadoFiltro = strtolower(trim((string) $request->query('estado', '')));
+        $buscar = trim((string) $request->query('buscar', ''));
+
+        $tiposDisponibles = [
+            'volqueta' => 'Volquetas',
+            'retroexcavadora' => 'Retroexcavadoras',
+            'excavadora' => 'Excavadoras',
+            'cargadora' => 'Cargadoras',
+            'rodillo' => 'Rodillos',
+        ];
+
+        $conteosTipo = ['todos' => $todasMaquinarias->count()];
+        foreach ($tiposDisponibles as $clave => $etiqueta) {
+            $cnt = $todasMaquinarias->where('tipo', $clave)->count();
+            if ($cnt > 0 || $tipoFiltro === $clave) {
+                $conteosTipo[$clave] = $cnt;
+            }
+        }
+
+        $maquinarias = $todasMaquinarias->filter(function ($m) use ($tipoFiltro, $estadoFiltro, $buscar) {
+            if ($tipoFiltro !== '' && $tipoFiltro !== 'todos' && $m->tipo !== $tipoFiltro) {
+                return false;
+            }
+            if ($estadoFiltro !== '' && $m->estado !== $estadoFiltro) {
+                return false;
+            }
+            if ($buscar !== '') {
+                $needle = mb_strtolower($buscar);
+                $matchNombre = str_contains(mb_strtolower($m->nombre), $needle);
+                $matchPlaca = str_contains(mb_strtolower($m->codigo_placa), $needle);
+                if (!$matchNombre && !$matchPlaca) {
+                    return false;
+                }
+            }
+            return true;
+        })->values();
+
+        $hoy = now()->startOfDay();
         $mantenimientos = Mantenimiento::with(['maquinaria', 'responsable'])
+            ->orderBy('fecha_programada', 'asc')
             ->orderBy('id', 'desc')
-            ->get();
+            ->get()
+            ->map(function ($mant) use ($hoy) {
+                if ($mant->estado === 'completado') {
+                    $mant->estado_visual = 'realizado';
+                } elseif ($mant->fecha_programada && $mant->fecha_programada->lt($hoy)) {
+                    $mant->estado_visual = 'atrasado';
+                } else {
+                    $mant->estado_visual = 'pendiente';
+                }
+                return $mant;
+            });
+
+        $mantAtrasados = $mantenimientos->where('estado_visual', 'atrasado')->values();
+        $mantPendientes = $mantenimientos->where('estado_visual', 'pendiente')->values();
+        $mantRealizados = $mantenimientos->where('estado_visual', 'realizado')->values();
+
+        $mantDestacado = $mantAtrasados->first() ?? $mantPendientes->first();
+
+        $mantPorMaquina = [];
+        foreach ($mantenimientos as $mant) {
+            if ($mant->estado_visual === 'realizado') {
+                continue;
+            }
+            $mid = $mant->maquinaria_id;
+            if (!isset($mantPorMaquina[$mid]) || $mant->estado_visual === 'atrasado') {
+                $mantPorMaquina[$mid] = $mant->estado_visual;
+            }
+        }
 
         return view('flota.index', [
             'usuario' => $usuario,
             'maquinarias' => $maquinarias,
+            'todasMaquinarias' => $todasMaquinarias,
+            'tiposDisponibles' => $tiposDisponibles,
+            'conteosTipo' => $conteosTipo,
+            'tipoFiltro' => $tipoFiltro,
+            'estadoFiltro' => $estadoFiltro,
+            'buscar' => $buscar,
             'mantenimientos' => $mantenimientos,
+            'mantDestacado' => $mantDestacado,
+            'mantPorMaquina' => $mantPorMaquina,
+            'conteoMant' => [
+                'atrasado' => $mantAtrasados->count(),
+                'pendiente' => $mantPendientes->count(),
+                'realizado' => $mantRealizados->count(),
+            ],
             'esAdmin' => $usuario->rol === 'admin',
         ]);
     }
