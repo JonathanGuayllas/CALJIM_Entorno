@@ -58,10 +58,13 @@ class MensajeController extends Controller
     /**
      * Bandeja de mensajería interna para todos los roles (RF-10).
      */
-    public function index()
+    public function index(Request $request)
     {
         $usuario = Auth::user();
         self::asegurarDatosIniciales();
+
+        $preDestinatarioId = (int) $request->query('destinatario_id', 0);
+        $prePedidoId = (int) $request->query('pedido_id', 0);
 
         $recibidos = MensajeInterno::with(['remitente', 'pedido'])
             ->where('destinatario_id', $usuario->id)
@@ -102,6 +105,8 @@ class MensajeController extends Controller
             'noLeidos' => $noLeidos,
             'destinatarios' => $destinatarios,
             'pedidos' => $pedidos,
+            'preDestinatarioId' => $preDestinatarioId,
+            'prePedidoId' => $prePedidoId,
         ]);
     }
 

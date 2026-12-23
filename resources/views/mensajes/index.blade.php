@@ -61,7 +61,7 @@
                             <label for="destinatario_id" class="auth-label">Destinatario</label>
                             <select id="destinatario_id" name="destinatario_id" class="mat-input" required>
                                 @foreach($destinatarios as $dest)
-                                    <option value="{{ $dest->id }}">{{ $dest->nombre_completo }} ({{ ucfirst($dest->rol) }})</option>
+                                    <option value="{{ $dest->id }}" {{ ($preDestinatarioId ?? 0) === $dest->id ? 'selected' : '' }}>{{ $dest->nombre_completo }} ({{ ucfirst($dest->rol) }})</option>
                                 @endforeach
                             </select>
                         </div>
@@ -81,7 +81,7 @@
                             <select id="pedido_id" name="pedido_id" class="mat-input">
                                 <option value="">Sin pedido específico</option>
                                 @foreach($pedidos as $ped)
-                                    <option value="{{ $ped->id }}">{{ $ped->codigo_pedido }} · {{ $ped->direccion_entrega }}</option>
+                                    <option value="{{ $ped->id }}" {{ ($prePedidoId ?? 0) === $ped->id ? 'selected' : '' }}>{{ $ped->codigo_pedido }} · {{ $ped->direccion_entrega }}</option>
                                 @endforeach
                             </select>
                         </div>

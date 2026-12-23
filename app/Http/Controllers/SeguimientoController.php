@@ -52,7 +52,7 @@ class SeguimientoController extends Controller
     }
 
     /**
-     * Muestra la pantalla de Seguimiento, Mapa Satelital (Leaflet.js) y Auditoría GPS (RF-04, RF-05).
+     * Muestra la pantalla de Seguimiento, Mapa Satelital (Leaflet.js) y Auditoría GPS.
      */
     public function index(Request $request)
     {
@@ -68,12 +68,37 @@ class SeguimientoController extends Controller
             $consulta->where('operario_id', $usuario->id);
         }
 
-        $pedidos = $consulta->get();
-        $pedidoId = (int) $request->query('pedido_id', $pedidos->first()?->id ?? 0);
-        $pedidoActivo = $pedidos->firstWhere('id', $pedidoId) ?? $pedidos->first();
+        $todosPedidos = $consulta->get();
+
+        $estadosTransito = ['en_transito', 'en_ruta', 'cargado'];
+        $estadosPorAsignar = ['solicitado', 'confirmado'];
+
+        $conteosFiltro = [
+            'en_transito' => $todosPedidos->whereIn('estado', $estadosTransito)->count(),
+            'por_asignar' => $todosPedidos->whereIn('estado', $estadosPorAsignar)->count(),
+            'todos' => $todosPedidos->count(),
+        ];
+
+        $filtroActivo = (string) $request->query('filtro', 'en_transito');
+        if (!in_array($filtroActivo, ['en_transito', 'por_asignar', 'todos'], true)) {
+            $filtroActivo = 'en_transito';
+        }
+
+        $pedidosFiltrados = match ($filtroActivo) {
+            'en_transito' => $todosPedidos->whereIn('estado', $estadosTransito)->values(),
+            'por_asignar' => $todosPedidos->whereIn('estado', $estadosPorAsignar)->values(),
+            default => $todosPedidos->values(),
+        };
+
+        $pedidoId = (int) $request->query('pedido_id', 0);
+        $pedidoActivo = $pedidoId > 0
+            ? ($pedidosFiltrados->firstWhere('id', $pedidoId) ?? $pedidosFiltrados->first())
+            : $pedidosFiltrados->first();
 
         $historialGps = collect();
         $puntosIniciales = [];
+        $horaLlegadaEstimada = '--:--';
+
         if ($pedidoActivo) {
             $historialGps = UbicacionGps::with(['maquinaria', 'operario'])
                 ->where('pedido_id', $pedidoActivo->id)
@@ -89,14 +114,26 @@ class SeguimientoController extends Controller
                     'hora' => $pt->fecha_hora_registro?->format('H:i:s'),
                 ];
             })->values()->all();
+
+            if ($pedidoActivo->fecha_entrega_estimada) {
+                $horaLlegadaEstimada = $pedidoActivo->fecha_entrega_estimada->format('H:i');
+            } elseif (in_array($pedidoActivo->estado, $estadosTransito, true)) {
+                $horaLlegadaEstimada = now()->addMinutes(18)->format('H:i');
+            } elseif ($pedidoActivo->estado === 'entregado') {
+                $horaLlegadaEstimada = 'Entregado';
+            }
         }
 
         return view('seguimiento.index', [
             'usuario' => $usuario,
-            'pedidos' => $pedidos,
+            'filtroActivo' => $filtroActivo,
+            'conteosFiltro' => $conteosFiltro,
+            'pedidos' => $pedidosFiltrados,
+            'totalPedidosRol' => $todosPedidos->count(),
             'pedidoActivo' => $pedidoActivo,
             'historialGps' => $historialGps,
             'puntosIniciales' => $puntosIniciales,
+            'horaLlegadaEstimada' => $horaLlegadaEstimada,
         ]);
     }
 

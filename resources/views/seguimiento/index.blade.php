@@ -4,11 +4,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>CALJIM — Seguimiento y Rastreo GPS</title>
+    <title>CALJIM — {{ $usuario->rol === 'admin' ? 'Rastreo GPS' : ($usuario->rol === 'operario' ? 'Ruta GPS' : 'Seguimiento') }}</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <!-- Leaflet.js CSS (Mapa interactivo y satelital - RF-04 / RF-05) -->
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
     <link rel="stylesheet" href="{{ asset('css/estilos.css') }}?v={{ filemtime(public_path('css/estilos.css')) }}">
 </head>
@@ -16,232 +15,234 @@
     <div class="dash-shell" data-node-id="223:2721">
         @include('partials.sidebar')
 
-        <div class="dash-main">
-            <header class="dash-topbar">
-                <div>
-                    <div class="dash-topbar-title">Seguimiento GPS</div>
-                    <div class="dash-topbar-sub">Operación CALJIM · Paquisha, Ecuador</div>
-                </div>
+        <div class="dash-main gps-page-v2">
+            <main class="dash-content gps-content-v2">
+                @php
+                    $tituloSeccion = $usuario->rol === 'admin'
+                        ? 'Rastreo GPS'
+                        : ($usuario->rol === 'operario' ? 'Ruta GPS' : 'Seguimiento');
 
-                <div class="dash-topbar-right">
-                    <span class="dash-live-pill">
-                        <span class="dash-live-dot"></span>
-                        Sincronización GPS activa (8s)
-                    </span>
+                    $etiquetasEstado = [
+                        'solicitado' => ['Solicitado', 'low'],
+                        'confirmado' => ['Confirmado', 'info'],
+                        'cargado' => ['Cargado', 'purple'],
+                        'en_transito' => ['En tránsito', 'info'],
+                        'en_ruta' => ['En tránsito', 'info'],
+                        'entregado' => ['Entregado', 'ok'],
+                        'cancelado' => ['Cancelado', 'out'],
+                    ];
+                @endphp
 
-                    <form action="{{ route('logout') }}" method="POST" style="display:inline;">
-                        @csrf
-                        <button type="submit" class="dash-logout-btn">Salir ↗</button>
-                    </form>
-                </div>
-            </header>
+                <div class="gps-header-v2">
+                    <h1 class="gps-h1-v2">{{ $tituloSeccion }}</h1>
 
-            <main class="dash-content">
-                <div class="dash-page-header">
-                    <div>
-                        <div class="dash-eyebrow">— TELEMETRÍA Y RASTREO SATELITAL (RF-04 / RF-05)</div>
-                        <h1 class="dash-h1">Seguimiento en tiempo real</h1>
-                        <p class="dash-sub">
-                            @if($usuario->rol === 'cliente')
-                                Consulta la ruta en vivo y el estado de entrega de tus pedidos en Leaflet + OpenStreetMap.
-                            @else
-                                Monitorea las rutas georreferenciadas, velocidades y paradas de la flota en campo.
-                            @endif
-                        </p>
+                    <div class="gps-sync-indicator" id="gpsSyncText">
+                        <span class="gps-sync-dot"></span>
+                        <span>Actualizado hace <strong id="gpsSecondsAgo">0</strong> s</span>
                     </div>
-
-                    @if($pedidoActivo && $usuario->rol !== 'cliente')
-                        <div class="dash-header-actions">
-                            <button type="button" class="btn-geo-outline" onclick="transmitirGpsReal()">
-                                ◎ Transmitir mi GPS real
-                            </button>
-                            <button type="button" class="btn-dash-primary" onclick="simularAvanceRuta()">
-                                ▸ Simular avance en ruta
-                            </button>
-                        </div>
-                    @endif
                 </div>
 
                 @if(session('exito'))
                     <div class="dash-alert-ok">{{ session('exito') }}</div>
                 @endif
-
                 <div id="gpsLiveAlert" class="dash-alert-ok hidden"></div>
 
-                @if($pedidos->isEmpty())
-                    <section class="inv-card" style="text-align:center; padding:40px;">
-                        <p class="dash-sub">No hay pedidos activos para rastrear todavía.</p>
-                    </section>
-                @else
-                    @php
-                        $etiquetasEstado = [
-                            'solicitado' => ['Solicitado', 'low'],
-                            'confirmado' => ['Confirmado', 'info'],
-                            'cargado' => ['Cargado', 'purple'],
-                            'en_transito' => ['En tránsito', 'info'],
-                            'entregado' => ['Entregado', 'ok'],
-                            'cancelado' => ['Cancelado', 'out'],
-                        ];
-                    @endphp
+                <div class="gps-shell-v2">
+                    <!-- COLUMNA IZQUIERDA: FILTROS Y LISTA -->
+                    <section class="gps-left-v2">
+                        <div class="gps-filters-row">
+                            <a
+                                href="{{ route('seguimiento.index', ['filtro' => 'en_transito']) }}"
+                                class="gps-filter-btn {{ $filtroActivo === 'en_transito' ? 'active' : '' }}"
+                            >
+                                En tránsito
+                            </a>
+                            <a
+                                href="{{ route('seguimiento.index', ['filtro' => 'por_asignar']) }}"
+                                class="gps-filter-btn {{ $filtroActivo === 'por_asignar' ? 'active' : '' }}"
+                            >
+                                Por asignar
+                            </a>
+                            <a
+                                href="{{ route('seguimiento.index', ['filtro' => 'todos']) }}"
+                                class="gps-filter-btn {{ $filtroActivo === 'todos' ? 'active' : '' }}"
+                            >
+                                Todos
+                            </a>
+                        </div>
 
-                    <div class="gps-layout-grid">
-                        <!-- LISTA DE PEDIDOS (Izquierda) -->
-                        <div class="gps-orders-list">
-                            @foreach($pedidos as $p)
+                        <div class="gps-orders-list-v2">
+                            @forelse($pedidos as $p)
                                 @php
                                     $matDet = $p->detallesMateriales->first();
                                     $maqDet = $p->detallesMaquinarias->first();
                                     $desc = $matDet
-                                        ? ($matDet->material?->nombre . ' (' . number_format($matDet->volumen_m3, 0) . ' m³)')
-                                        : ($maqDet ? ($maqDet->maquinaria?->nombre . ' (' . number_format($maqDet->horas_alquiler, 0) . ' h)') : 'Servicio');
+                                        ? ($matDet->material?->nombre . ' (' . rtrim(rtrim(number_format($matDet->volumen_m3, 2), '0'), '.') . ' m³)')
+                                        : ($maqDet ? ($maqDet->maquinaria?->nombre . ' (' . rtrim(rtrim(number_format($maqDet->horas_alquiler, 2), '0'), '.') . ' h)') : 'Servicio');
                                     [$estLbl, $estCls] = $etiquetasEstado[$p->estado] ?? ['Solicitado', 'low'];
                                 @endphp
                                 <a
-                                    href="{{ route('seguimiento.index', ['pedido_id' => $p->id]) }}"
-                                    class="gps-order-item {{ $pedidoActivo && $pedidoActivo->id === $p->id ? 'active' : '' }}"
+                                    href="{{ route('seguimiento.index', ['filtro' => $filtroActivo, 'pedido_id' => $p->id]) }}"
+                                    class="gps-order-card-v2 {{ $pedidoActivo && $pedidoActivo->id === $p->id ? 'active' : '' }}"
                                 >
-                                    <div class="gps-order-top">
-                                        <span class="gps-order-code">{{ $p->codigo_pedido }} · {{ $desc }}</span>
-                                        <span class="inv-badge {{ $estCls }}">● {{ $estLbl }}</span>
-                                    </div>
-                                    <div class="gps-order-meta">
-                                        <div>Destino: {{ $p->direccion_entrega }}</div>
-                                        <div>Vehículo: {{ $p->transporte?->nombre ?? 'Por asignar' }}</div>
-                                    </div>
+                                    <span class="gps-order-state {{ $estCls }}">● {{ $estLbl }}</span>
+                                    <div class="gps-order-title-v2">{{ $p->codigo_pedido }} · {{ $desc }}</div>
+                                    <div class="gps-order-addr-v2">{{ $p->direccion_entrega }}</div>
                                 </a>
-                            @endforeach
+                            @empty
+                                <div class="gps-empty-list">
+                                    No hay pedidos en este filtro.
+                                </div>
+                            @endforelse
                         </div>
 
-                        <!-- MAPA SATELITAL Y TELEMETRÍA (Derecha) -->
+                        <p class="gps-filter-note">
+                            Los pedidos solicitados y cancelados están en los otros filtros.
+                        </p>
+                    </section>
+
+                    <!-- COLUMNA DERECHA: TARJETA UNIFICADA (DATOS + MAPA + HISTORIAL PLEGADO) -->
+                    <section class="gps-right-v2">
                         @if($pedidoActivo)
                             @php
                                 $ultimoPunto = $historialGps->last();
-                                [$actLbl, $actCls] = $etiquetasEstado[$pedidoActivo->estado] ?? ['Solicitado', 'low'];
+                                $velocidadActual = $ultimoPunto ? number_format((float) $ultimoPunto->velocidad_kmh, 0) . ' km/h' : '0 km/h';
+                                $nombreConductor = $pedidoActivo->operario?->nombre_completo ?? 'Por asignar';
+                                $nombreUnidad = $pedidoActivo->transporte?->nombre ?? 'Sin asignar';
                             @endphp
-                            <div class="gps-map-card">
-                                <div class="gps-map-header">
-                                    <div>
-                                        <div class="inv-card-title">
-                                            Ruta en vivo: {{ $pedidoActivo->codigo_pedido }}
-                                            <span class="inv-badge {{ $actCls }}" style="margin-left:6px;">● {{ $actLbl }}</span>
-                                        </div>
-                                        <div class="dash-sub">
-                                            Conductor: <strong>{{ $pedidoActivo->operario?->nombre_completo ?? 'Por asignar' }}</strong>
-                                            &bull; Unidad: <strong>{{ $pedidoActivo->transporte?->nombre ?? 'Sin asignar' }}</strong>
-                                        </div>
+                            <div class="gps-card-v2">
+                                <!-- BARRA SUPERIOR: HORA DE LLEGADA GRANDE + CONDUCTOR + UNIDAD + VELOCIDAD + ACCIÓN -->
+                                <div class="gps-telemetry-bar">
+                                    <div class="gps-eta-block">
+                                        <span class="gps-meta-label">Llegada estimada</span>
+                                        <strong class="gps-eta-val" id="kpiEta">{{ $horaLlegadaEstimada }}</strong>
                                     </div>
 
-                                    <div class="gps-layer-switch">
-                                        <button type="button" id="btnCapaOsm" class="gps-layer-btn active" onclick="cambiarCapaMapa('osm')">
-                                            Mapa Vial
-                                        </button>
-                                        <button type="button" id="btnCapaSat" class="gps-layer-btn" onclick="cambiarCapaMapa('sat')">
-                                            Vista Satelital
-                                        </button>
+                                    <div class="gps-meta-block">
+                                        <span class="gps-meta-label">Conductor</span>
+                                        <strong class="gps-meta-val">{{ $nombreConductor }}</strong>
+                                    </div>
+
+                                    <div class="gps-meta-block">
+                                        <span class="gps-meta-label">Unidad</span>
+                                        <strong class="gps-meta-val">{{ $nombreUnidad }}</strong>
+                                    </div>
+
+                                    <div class="gps-meta-block">
+                                        <span class="gps-meta-label">Velocidad</span>
+                                        <strong class="gps-meta-val" id="kpiVelocidad">{{ $velocidadActual }}</strong>
+                                    </div>
+
+                                    <div class="gps-action-block">
+                                        @if($usuario->rol === 'operario')
+                                            <button type="button" class="btn-gps-outline-v2" onclick="transmitirGpsReal()">
+                                                Transmitir GPS
+                                            </button>
+                                            <button type="button" class="btn-gps-primary-v2" onclick="simularAvanceRuta()">
+                                                Simular avance
+                                            </button>
+                                        @else
+                                            @if($pedidoActivo->operario_id)
+                                                <a
+                                                    href="{{ route('mensajes.index', ['destinatario_id' => $pedidoActivo->operario_id, 'pedido_id' => $pedidoActivo->id]) }}"
+                                                    class="btn-gps-primary-v2"
+                                                >
+                                                    Contactar conductor
+                                                </a>
+                                            @else
+                                                <button type="button" class="btn-gps-primary-v2 disabled" disabled title="Aún no hay conductor asignado">
+                                                    Contactar conductor
+                                                </button>
+                                            @endif
+                                        @endif
                                     </div>
                                 </div>
 
-                                <div id="mapaCaljim" class="gps-map-box"></div>
-
-                                <div class="gps-kpi-grid">
-                                    <div class="gps-kpi-box">
-                                        <span>Velocidad actual</span>
-                                        <strong id="kpiVelocidad">
-                                            {{ $ultimoPunto ? number_format($ultimoPunto->velocidad_kmh, 1) . ' km/h' : '0.0 km/h' }}
-                                        </strong>
-                                    </div>
-                                    <div class="gps-kpi-box">
-                                        <span>Estado vehículo</span>
-                                        <strong id="kpiParada">
-                                            {{ $ultimoPunto ? ($ultimoPunto->en_parada ? 'En parada' : 'En movimiento') : 'Sin señal' }}
-                                        </strong>
-                                    </div>
-                                    <div class="gps-kpi-box">
-                                        <span>Último reporte</span>
-                                        <strong id="kpiHora">
-                                            {{ $ultimoPunto ? $ultimoPunto->fecha_hora_registro?->format('H:i:s') : '--:--:--' }}
-                                        </strong>
-                                    </div>
-                                    <div class="gps-kpi-box">
-                                        <span>Puntos en ruta</span>
-                                        <strong id="kpiTotal">{{ $historialGps->count() }}</strong>
+                                <!-- MAPA CENTRADO EN LA RUTA -->
+                                <div class="gps-map-wrapper-v2">
+                                    <div id="mapaCaljim" class="gps-map-v2"></div>
+                                    <div class="gps-layer-float">
+                                        <button type="button" id="btnCapaOsm" class="gps-layer-pill active" onclick="cambiarCapaMapa('osm')">Vial</button>
+                                        <button type="button" id="btnCapaSat" class="gps-layer-pill" onclick="cambiarCapaMapa('sat')">Satelital</button>
                                     </div>
                                 </div>
+
+                                <!-- HISTORIAL PLEGADO -->
+                                <details class="gps-history-details">
+                                    <summary class="gps-history-summary">Historial del recorrido</summary>
+                                    <div class="gps-history-body">
+                                        <div class="inv-table-wrap">
+                                            <table class="inv-table">
+                                                <thead>
+                                                    <tr>
+                                                        <th>Hora</th>
+                                                        <th>Latitud</th>
+                                                        <th>Longitud</th>
+                                                        <th>Velocidad</th>
+                                                        <th>Estado</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody id="tablaAuditoriaBody">
+                                                    @forelse($historialGps->reverse() as $pt)
+                                                        <tr>
+                                                            <td><strong>{{ $pt->fecha_hora_registro?->format('d/m/Y H:i:s') }}</strong></td>
+                                                            <td><span class="inv-code">{{ number_format((float) $pt->latitud, 6) }}</span></td>
+                                                            <td><span class="inv-code">{{ number_format((float) $pt->longitud, 6) }}</span></td>
+                                                            <td>{{ number_format((float) $pt->velocidad_kmh, 1) }} km/h</td>
+                                                            <td>
+                                                                @if($pt->en_parada)
+                                                                    <span class="inv-badge low">● En parada</span>
+                                                                @else
+                                                                    <span class="inv-badge ok">● En movimiento</span>
+                                                                @endif
+                                                            </td>
+                                                        </tr>
+                                                    @empty
+                                                        <tr>
+                                                            <td colspan="5" style="text-align:center; color:#7b8799; padding:20px;">
+                                                                Aún no hay coordenadas registradas para este pedido.
+                                                            </td>
+                                                        </tr>
+                                                    @endforelse
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    </div>
+                                </details>
+                            </div>
+                        @else
+                            <div class="gps-card-v2 gps-empty-card">
+                                <p>No hay pedidos seleccionados en este filtro. Cambia a <strong>Todos</strong> para ver el resto.</p>
                             </div>
                         @endif
-                    </div>
-
-                    @if($pedidoActivo)
-                        <!-- HISTORIAL Y AUDITORÍA DE RUTA (RF-05) -->
-                        <section class="inv-card">
-                            <div class="inv-card-top">
-                                <h2 class="inv-card-title">Auditoría de trayectoria GPS — {{ $pedidoActivo->codigo_pedido }} (RF-05)</h2>
-                                <span class="inv-count">Tabla <code>ubicaciones_gps</code></span>
-                            </div>
-
-                            <div class="inv-table-wrap">
-                                <table class="inv-table">
-                                    <thead>
-                                        <tr>
-                                            <th>Hora</th>
-                                            <th>Latitud</th>
-                                            <th>Longitud</th>
-                                            <th>Velocidad</th>
-                                            <th>Estado</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody id="tablaAuditoriaBody">
-                                        @forelse($historialGps->reverse() as $pt)
-                                            <tr>
-                                                <td><strong>{{ $pt->fecha_hora_registro?->format('d/m/Y H:i:s') }}</strong></td>
-                                                <td><span class="inv-code">{{ number_format($pt->latitud, 6) }}</span></td>
-                                                <td><span class="inv-code">{{ number_format($pt->longitud, 6) }}</span></td>
-                                                <td>{{ number_format($pt->velocidad_kmh, 1) }} km/h</td>
-                                                <td>
-                                                    @if($pt->en_parada)
-                                                        <span class="inv-badge low">● En parada</span>
-                                                    @else
-                                                        <span class="inv-badge ok">● En movimiento</span>
-                                                    @endif
-                                                </td>
-                                            </tr>
-                                        @empty
-                                            <tr>
-                                                <td colspan="5" style="text-align:center; color:#7b8799; padding:24px;">
-                                                    Aún no hay coordenadas registradas para este pedido.
-                                                </td>
-                                            </tr>
-                                        @endforelse
-                                    </tbody>
-                                </table>
-                            </div>
-                        </section>
-                    @endif
-                @endif
+                    </section>
+                </div>
             </main>
         </div>
     </div>
 
-    <!-- Leaflet.js -->
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 
     @if($pedidoActivo)
     <script>
         const pedidoId = {{ $pedidoActivo->id }};
+        const codigoPedido = @json($pedidoActivo->codigo_pedido);
+        const direccionDestino = @json($pedidoActivo->direccion_entrega);
         const urlDatos = "{{ route('seguimiento.datos', $pedidoActivo) }}";
         const urlRegistrar = "{{ route('seguimiento.registrar') }}";
         const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
 
         const puntosIniciales = @json($puntosIniciales);
 
-        const destinoLat = {{ $pedidoActivo->latitud_destino ?? 'null' }};
-        const destinoLng = {{ $pedidoActivo->longitud_destino ?? 'null' }};
+        const destinoLatRaw = {{ $pedidoActivo->latitud_destino !== null ? (float) $pedidoActivo->latitud_destino : 'null' }};
+        const destinoLngRaw = {{ $pedidoActivo->longitud_destino !== null ? (float) $pedidoActivo->longitud_destino : 'null' }};
 
-        const centroInicial = puntosIniciales.length > 0
-            ? [puntosIniciales[puntosIniciales.length - 1].latitud, puntosIniciales[puntosIniciales.length - 1].longitud]
-            : (destinoLat && destinoLng ? [destinoLat, destinoLng] : [-3.9305, -78.6675]);
+        // Fallback realista en Paquisha si el pedido no tiene coordenadas de destino guardadas
+        const destinoCoord = (destinoLatRaw !== null && destinoLngRaw !== null)
+            ? [destinoLatRaw, destinoLngRaw]
+            : [-3.9362, -78.6745];
 
-        const mapa = L.map('mapaCaljim').setView(centroInicial, 15);
+        const mapa = L.map('mapaCaljim', { zoomControl: true }).setView(destinoCoord, 14);
 
         const capaOsm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
             maxZoom: 19,
@@ -270,46 +271,181 @@
             }
         }
 
-        let lineaRuta = L.polyline([], { color: '#3154ce', weight: 5, opacity: 0.85 }).addTo(mapa);
-        let marcadorVehiculo = null;
-        let ultimoPunto = null;
-
-        if (destinoLat && destinoLng) {
-            L.marker([destinoLat, destinoLng]).addTo(mapa)
-                .bindPopup('<strong>Destino del cliente</strong><br>{{ addslashes($pedidoActivo->direccion_entrega) }}');
+        function crearIconoPunto(clase) {
+            if (clase === 'destino') {
+                return L.divIcon({
+                    className: 'gps-pin-wrap',
+                    html: `<svg class="gps-pin-svg" viewBox="0 0 24 32" width="30" height="40" aria-label="Destino">
+                        <path d="M12 0C5.37 0 0 5.37 0 12c0 8.5 12 20 12 20s12-11.5 12-20C24 5.37 18.63 0 12 0z" fill="#EA4335" stroke="#ffffff" stroke-width="1.4"/>
+                        <circle cx="12" cy="11.5" r="4.5" fill="#B31412"/>
+                    </svg>`,
+                    iconSize: [30, 40],
+                    iconAnchor: [15, 38],
+                    tooltipAnchor: [0, -34],
+                });
+            }
+            if (clase === 'origen') {
+                return L.divIcon({
+                    className: 'gps-pin-wrap',
+                    html: `<svg class="gps-pin-svg" viewBox="0 0 24 32" width="26" height="34" aria-label="Origen">
+                        <path d="M12 0C5.37 0 0 5.37 0 12c0 8.5 12 20 12 20s12-11.5 12-20C24 5.37 18.63 0 12 0z" fill="#0F172A" stroke="#ffffff" stroke-width="1.4"/>
+                        <circle cx="12" cy="11.5" r="4.2" fill="#FFFFFF"/>
+                    </svg>`,
+                    iconSize: [26, 34],
+                    iconAnchor: [13, 32],
+                    tooltipAnchor: [0, 4],
+                });
+            }
+            return L.divIcon({
+                className: 'gps-pin-wrap',
+                html: `<span class="gps-pin-truck" aria-label="Vehículo">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/>
+                        <path d="M15 18H9"/>
+                        <path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/>
+                        <circle cx="17" cy="18" r="2"/>
+                        <circle cx="7" cy="18" r="2"/>
+                    </svg>
+                </span>`,
+                iconSize: [32, 32],
+                iconAnchor: [16, 16],
+                tooltipAnchor: [0, 14],
+            });
         }
 
-        function renderizarPuntos(puntos) {
-            if (!puntos || puntos.length === 0) return;
+        const lineaRecorrida = L.polyline([], { color: '#2f58d8', weight: 5, opacity: 0.95 }).addTo(mapa);
+        const lineaPendiente = L.polyline([], { color: '#2f58d8', weight: 4, opacity: 0.78, dashArray: '8, 10' }).addTo(mapa);
 
-            const coords = puntos.map(p => [p.latitud, p.longitud]);
-            lineaRuta.setLatLngs(coords);
+        let marcadorOrigen = null;
+        let marcadorVehiculo = null;
+        let marcadorDestino = null;
+        let ultimoPunto = null;
+        let ajusteInicialHecho = false;
+        let segundosDesdeSync = 0;
+        const cacheRutasViales = new Map();
 
-            const ult = puntos[puntos.length - 1];
-            ultimoPunto = ult;
+        setInterval(() => {
+            segundosDesdeSync += 1;
+            const el = document.getElementById('gpsSecondsAgo');
+            if (el) el.textContent = segundosDesdeSync;
+        }, 1000);
 
-            const textoPopup = `<strong>{{ $pedidoActivo->codigo_pedido }}</strong><br>Velocidad: ${ult.velocidad_kmh.toFixed(1)} km/h<br>Hora: ${ult.hora}`;
-            if (!marcadorVehiculo) {
-                marcadorVehiculo = L.marker([ult.latitud, ult.longitud]).addTo(mapa).bindPopup(textoPopup).openPopup();
-            } else {
-                marcadorVehiculo.setLatLng([ult.latitud, ult.longitud]).setPopupContent(textoPopup);
+        async function obtenerRutaVial(desde, hasta) {
+            const key = `${desde[0].toFixed(5)},${desde[1].toFixed(5)}->${hasta[0].toFixed(5)},${hasta[1].toFixed(5)}`;
+            if (cacheRutasViales.has(key)) {
+                return cacheRutasViales.get(key);
+            }
+            try {
+                const url = `https://router.project-osrm.org/route/v1/driving/${desde[1]},${desde[0]};${hasta[1]},${hasta[0]}?overview=full&geometries=geojson`;
+                const resp = await fetch(url);
+                if (resp.ok) {
+                    const data = await resp.json();
+                    const coords = data?.routes?.[0]?.geometry?.coordinates;
+                    if (Array.isArray(coords) && coords.length >= 2) {
+                        const latLngs = coords.map(c => [c[1], c[0]]);
+                        cacheRutasViales.set(key, latLngs);
+                        return latLngs;
+                    }
+                }
+            } catch (e) {
+                // Fallback a línea directa si no hay conexión con OSRM
+            }
+            return [desde, hasta];
+        }
+
+        async function renderizarRuta(puntos) {
+            const lista = Array.isArray(puntos) ? puntos : [];
+            let boundsCoords = [destinoCoord];
+
+            if (!marcadorDestino) {
+                marcadorDestino = L.marker(destinoCoord, { icon: crearIconoPunto('destino') })
+                    .addTo(mapa)
+                    .bindTooltip('Destino: ' + direccionDestino, { permanent: true, direction: 'top', offset: [0, -2], className: 'gps-pin-label' });
             }
 
-            document.getElementById('kpiVelocidad').textContent = ult.velocidad_kmh.toFixed(1) + ' km/h';
-            document.getElementById('kpiParada').textContent = ult.en_parada ? 'En parada' : 'En movimiento';
-            document.getElementById('kpiHora').textContent = ult.hora || '--:--:--';
-            document.getElementById('kpiTotal').textContent = puntos.length;
+            if (lista.length > 0) {
+                const coordsRecorridas = lista.map(p => [p.latitud, p.longitud]);
+                const origen = coordsRecorridas[0];
+                const actual = coordsRecorridas[coordsRecorridas.length - 1];
+                ultimoPunto = lista[lista.length - 1];
+
+                if (!marcadorOrigen) {
+                    marcadorOrigen = L.marker(origen, { icon: crearIconoPunto('origen') })
+                        .addTo(mapa)
+                        .bindTooltip('Origen', { permanent: true, direction: 'bottom', offset: [0, 2], className: 'gps-pin-label' });
+                } else {
+                    marcadorOrigen.setLatLng(origen);
+                }
+
+                if (!marcadorVehiculo) {
+                    marcadorVehiculo = L.marker(actual, { icon: crearIconoPunto('actual') })
+                        .addTo(mapa)
+                        .bindTooltip(codigoPedido, { permanent: true, direction: 'bottom', offset: [0, 4], className: 'gps-pin-label' });
+                } else {
+                    marcadorVehiculo.setLatLng(actual);
+                }
+
+                const elVel = document.getElementById('kpiVelocidad');
+                if (elVel) elVel.textContent = Math.round(ultimoPunto.velocidad_kmh) + ' km/h';
+
+                const tramoPendiente = await obtenerRutaVial(actual, destinoCoord);
+                lineaPendiente.setLatLngs(tramoPendiente);
+                boundsCoords = boundsCoords.concat(tramoPendiente);
+
+                if (coordsRecorridas.length >= 2) {
+                    const tramoRecorrido = await obtenerRutaVial(origen, actual);
+                    lineaRecorrida.setLatLngs(tramoRecorrido);
+                    boundsCoords = boundsCoords.concat(tramoRecorrido);
+                } else {
+                    lineaRecorrida.setLatLngs(coordsRecorridas);
+                    boundsCoords = boundsCoords.concat(coordsRecorridas);
+                }
+            } else {
+                const origenDefault = [-3.9278, -78.6642];
+                if (!marcadorOrigen) {
+                    marcadorOrigen = L.marker(origenDefault, { icon: crearIconoPunto('origen') })
+                        .addTo(mapa)
+                        .bindTooltip('Origen', { permanent: true, direction: 'bottom', offset: [0, 2], className: 'gps-pin-label' });
+                }
+                lineaRecorrida.setLatLngs([]);
+                const tramoPendiente = await obtenerRutaVial(origenDefault, destinoCoord);
+                lineaPendiente.setLatLngs(tramoPendiente);
+                boundsCoords = boundsCoords.concat(tramoPendiente);
+            }
+
+            if (!ajusteInicialHecho && boundsCoords.length >= 2) {
+                mapa.fitBounds(boundsCoords, { padding: [45, 55] });
+                ajusteInicialHecho = true;
+            }
         }
 
-        renderizarPuntos(puntosIniciales);
+        function actualizarTablaHistorial(puntos) {
+            const body = document.getElementById('tablaAuditoriaBody');
+            if (!body || !Array.isArray(puntos) || puntos.length === 0) return;
 
-        // Polling periódico cada 8 segundos (RNF-03)
+            const filas = [...puntos].reverse().map(pt => `
+                <tr>
+                    <td><strong>${pt.hora || '--:--:--'}</strong></td>
+                    <td><span class="inv-code">${Number(pt.latitud).toFixed(6)}</span></td>
+                    <td><span class="inv-code">${Number(pt.longitud).toFixed(6)}</span></td>
+                    <td>${Number(pt.velocidad_kmh).toFixed(1)} km/h</td>
+                    <td>${pt.en_parada ? '<span class="inv-badge low">● En parada</span>' : '<span class="inv-badge ok">● En movimiento</span>'}</td>
+                </tr>
+            `).join('');
+            body.innerHTML = filas;
+        }
+
+        renderizarRuta(puntosIniciales);
+
+        // Polling periódico cada 8 segundos
         setInterval(function () {
             fetch(urlDatos)
                 .then(r => r.json())
                 .then(data => {
                     if (data && data.puntos) {
-                        renderizarPuntos(data.puntos);
+                        segundosDesdeSync = 0;
+                        renderizarRuta(data.puntos);
+                        actualizarTablaHistorial(data.puntos);
                     }
                 })
                 .catch(() => {});
@@ -317,12 +453,13 @@
 
         function mostrarAviso(texto) {
             const box = document.getElementById('gpsLiveAlert');
+            if (!box) return;
             box.textContent = texto;
             box.classList.remove('hidden');
-            setTimeout(() => box.classList.add('hidden'), 4000);
+            setTimeout(() => box.classList.add('hidden'), 3500);
         }
 
-        function enviarCoordenada(lat, lng, vel, parada) {
+        function enviarCoordenada(lat, lng, vel, enParada) {
             fetch(urlRegistrar, {
                 method: 'POST',
                 headers: {
@@ -335,41 +472,47 @@
                     latitud: lat,
                     longitud: lng,
                     velocidad_kmh: vel,
-                    en_parada: parada
+                    en_parada: enParada
                 })
             })
             .then(r => r.json())
-            .then(res => {
-                if (res.ok) {
-                    mostrarAviso('✓ Coordenada GPS guardada en MySQL (' + lat.toFixed(5) + ', ' + lng.toFixed(5) + ').');
+            .then(data => {
+                if (data && data.ok) {
+                    segundosDesdeSync = 0;
                     fetch(urlDatos).then(r => r.json()).then(d => {
-                        renderizarPuntos(d.puntos);
-                        mapa.panTo([lat, lng]);
+                        if (d && d.puntos) {
+                            renderizarRuta(d.puntos);
+                            actualizarTablaHistorial(d.puntos);
+                        }
                     });
+                    mostrarAviso('Coordenada registrada en la ruta.');
                 }
-            });
+            })
+            .catch(() => mostrarAviso('No se pudo registrar la coordenada.'));
         }
 
         function transmitirGpsReal() {
             if (!navigator.geolocation) {
-                alert('Tu navegador no soporta geolocalización.');
+                mostrarAviso('Tu navegador no soporta geolocalización GPS.');
                 return;
             }
-            navigator.geolocation.getCurrentPosition(function (pos) {
-                const vel = pos.coords.speed ? (pos.coords.speed * 3.6) : 25.0;
-                enviarCoordenada(pos.coords.latitude, pos.coords.longitude, vel, false);
-            }, function () {
-                alert('No se pudo acceder al GPS del dispositivo.');
-            });
+            navigator.geolocation.getCurrentPosition(
+                pos => {
+                    const vel = pos.coords.speed ? Math.max(0, pos.coords.speed * 3.6) : 0;
+                    enviarCoordenada(pos.coords.latitude, pos.coords.longitude, vel, vel < 1);
+                },
+                () => mostrarAviso('Permiso de ubicación denegado o no disponible.')
+            );
         }
 
         function simularAvanceRuta() {
-            const baseLat = ultimoPunto ? ultimoPunto.latitud : -3.9305;
-            const baseLng = ultimoPunto ? ultimoPunto.longitud : -78.6675;
-            const nuevaLat = baseLat - 0.0014;
-            const nuevaLng = baseLng - 0.0016;
-            const vel = Math.round((24 + Math.random() * 22) * 10) / 10;
-            enviarCoordenada(nuevaLat, nuevaLng, vel, false);
+            const base = ultimoPunto
+                ? [ultimoPunto.latitud, ultimoPunto.longitud]
+                : [-3.9278, -78.6642];
+            const nuevoLat = base[0] + (destinoCoord[0] - base[0]) * 0.25;
+            const nuevoLng = base[1] + (destinoCoord[1] - base[1]) * 0.25;
+            const vel = 24 + Math.random() * 18;
+            enviarCoordenada(nuevoLat, nuevoLng, vel, false);
         }
     </script>
     @endif
