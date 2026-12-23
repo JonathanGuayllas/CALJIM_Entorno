@@ -71,7 +71,7 @@ class SeguimientoController extends Controller
         $todosPedidos = $consulta->get();
 
         $estadosTransito = ['en_transito', 'en_ruta', 'cargado'];
-        $estadosPorAsignar = ['solicitado', 'confirmado'];
+        $estadosPorAsignar = ['solicitado', 'programado', 'confirmado'];
 
         $conteosFiltro = [
             'en_transito' => $todosPedidos->whereIn('estado', $estadosTransito)->count(),

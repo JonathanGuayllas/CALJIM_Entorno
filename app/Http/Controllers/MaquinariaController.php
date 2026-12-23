@@ -32,6 +32,8 @@ class MaquinariaController extends Controller
                         'horometro_registro' => $volqueta->horometro_actual,
                         'descripcion_trabajo' => 'Cambio de aceite de motor, filtros de combustible y revisión de frenos.',
                         'repuestos_utilizados' => 'Filtro de aceite 15W40, filtro de aire primario',
+                        'subtotal_sin_iva' => round(145.00 / 1.15, 2),
+                        'monto_iva' => round(145.00 - round(145.00 / 1.15, 2), 2),
                         'costo_total' => 145.00,
                         'estado' => 'pendiente',
                     ]);
@@ -160,6 +162,10 @@ class MaquinariaController extends Controller
         $maquinaria = Maquinaria::findOrFail($datos['maquinaria_id']);
         $estadoMant = $datos['estado'] ?? ($datos['tipo'] === 'correctivo' ? 'en_proceso' : 'pendiente');
 
+        $costoTotal = (float) ($datos['costo_total'] ?? 0.00);
+        $subtotalSinIva = round($costoTotal / 1.15, 2);
+        $montoIva = round($costoTotal - $subtotalSinIva, 2);
+
         Mantenimiento::create([
             'maquinaria_id' => $maquinaria->id,
             'responsable_id' => $usuario->id,
@@ -168,7 +174,9 @@ class MaquinariaController extends Controller
             'horometro_registro' => $maquinaria->horometro_actual,
             'descripcion_trabajo' => trim($datos['descripcion_trabajo']),
             'repuestos_utilizados' => $datos['repuestos_utilizados'] ?? null,
-            'costo_total' => $datos['costo_total'] ?? 0.00,
+            'subtotal_sin_iva' => $subtotalSinIva,
+            'monto_iva' => $montoIva,
+            'costo_total' => $costoTotal,
             'estado' => $estadoMant,
         ]);
 

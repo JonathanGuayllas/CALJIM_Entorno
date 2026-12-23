@@ -18,9 +18,9 @@ use Illuminate\Validation\Rules\Password;
 class DashboardController extends Controller
 {
     /**
-     * Dashboard Gerencial y Analítica Financiera con Chart.js (RF-12) — exclusivo Admin.
+     * Dashboard Gerencial y Analítica Financiera (exclusivo Admin).
      */
-    public function resumen()
+    public function resumen(Request $request)
     {
         $usuario = Auth::user();
         if ($usuario->rol !== 'admin') {
@@ -32,60 +32,121 @@ class DashboardController extends Controller
         MaquinariaController::asegurarDatosIniciales();
         MensajeController::asegurarDatosIniciales();
 
-        $ingresosFacturados = (float) Factura::where('estado_pago', '!=', 'anulada')->sum('total_pagar');
-        $ingresosCobrados = (float) Factura::where('estado_pago', 'pagada')->sum('total_pagar');
-        $gastoNomina = (float) LiquidacionNomina::sum('neto_pagar');
-        $gastoMantenimiento = (float) Mantenimiento::sum('costo_total');
-        $egresosTotales = $gastoNomina + $gastoMantenimiento;
-        $utilidadEstimada = $ingresosFacturados - $egresosTotales;
+        $mesesEs = [
+            1 => 'Enero', 2 => 'Febrero', 3 => 'Marzo', 4 => 'Abril',
+            5 => 'Mayo', 6 => 'Junio', 7 => 'Julio', 8 => 'Agosto',
+            9 => 'Septiembre', 10 => 'Octubre', 11 => 'Noviembre', 12 => 'Diciembre',
+        ];
 
-        $totalPedidos = Pedido::count();
-        $pedidosActivos = Pedido::whereIn('estado', ['solicitado', 'asignado', 'en_ruta'])->count();
+        $mesActualKey = now()->format('Y-m');
+        $periodo = (string) $request->query('periodo', $mesActualKey);
+        if ($periodo !== 'todo' && !preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $periodo)) {
+            $periodo = $mesActualKey;
+        }
+
+        $etiquetaPeriodo = 'Todo el historial';
+        if ($periodo !== 'todo') {
+            $fechaSel = \Carbon\Carbon::createFromFormat('Y-m', $periodo);
+            $etiquetaPeriodo = $mesesEs[$fechaSel->month] . ' ' . $fechaSel->year;
+        }
+
+        $facturasQuery = Factura::where('estado_pago', '!=', 'anulada');
+        $mantenimientosQuery = Mantenimiento::query();
+        $nominaQuery = LiquidacionNomina::query();
+        $pedidosQuery = Pedido::query();
+
+        if ($periodo !== 'todo') {
+            $inicioMes = \Carbon\Carbon::createFromFormat('Y-m', $periodo)->startOfMonth();
+            $finMes = $inicioMes->copy()->endOfMonth();
+
+            $facturasQuery->whereBetween('fecha_emision', [$inicioMes, $finMes]);
+            $mantenimientosQuery->whereBetween('fecha_programada', [$inicioMes->toDateString(), $finMes->toDateString()]);
+            $nominaQuery->whereBetween('periodo_fin', [$inicioMes->toDateString(), $finMes->toDateString()]);
+            $pedidosQuery->whereBetween('fecha_pedido', [$inicioMes, $finMes]);
+        }
+
+        $facturasValidas = $facturasQuery->get();
+        $ingresosSinIva = (float) $facturasValidas->sum(function ($f) {
+            return (float) $f->subtotal_materiales + (float) $f->subtotal_maquinaria + (float) $f->costo_flete;
+        });
+        $facturadoCobrado = (float) $facturasValidas->where('estado_pago', 'pagada')->sum('total_pagar');
+        $facturadoTotalIva = (float) $facturasValidas->sum('total_pagar');
+
+        $mantenimientosPeriodo = $mantenimientosQuery->get();
+        $gastoMantenimientoTotal = (float) $mantenimientosPeriodo->sum('costo_total');
+        $gastoMantenimientoSinIva = (float) $mantenimientosPeriodo->sum(function ($m) {
+            $sub = (float) ($m->subtotal_sin_iva ?? 0);
+            return $sub > 0 ? $sub : round((float) $m->costo_total / 1.15, 2);
+        });
+        $gastoMantenimientoIva = max(0, round($gastoMantenimientoTotal - $gastoMantenimientoSinIva, 2));
+        $gastoNomina = (float) $nominaQuery->sum('neto_pagar');
+        $egresosTotales = $gastoMantenimientoSinIva + $gastoNomina;
+        $resultadoEstimado = $ingresosSinIva - $egresosTotales;
+        $principalGasto = $gastoMantenimientoSinIva >= $gastoNomina ? 'mantenimiento' : 'nómina';
+
+        $todosPedidos = $pedidosQuery->orderBy('id', 'desc')->get();
+        $totalPedidos = $todosPedidos->count();
+
+        // Conteo exacto usando los estados reales del ENUM de pedidos
+        $conteoSolicitado = $todosPedidos->where('estado', 'solicitado')->count();
+        $conteoProgramado = $todosPedidos->whereIn('estado', ['programado', 'confirmado'])->count();
+        $conteoTransito = $todosPedidos->whereIn('estado', ['en_transito', 'cargado'])->count();
+        $conteoCancelado = $todosPedidos->where('estado', 'cancelado')->count();
+        $conteoEntregado = $todosPedidos->where('estado', 'entregado')->count();
+
+        $pedidosEnCurso = $conteoTransito;
+        $pedidosActivosTotal = $conteoSolicitado + $conteoProgramado + $conteoTransito;
+
+        $pedidosPorAsignarCodigos = $todosPedidos
+            ->where('estado', 'solicitado')
+            ->pluck('codigo_pedido')
+            ->values();
+
         $flotaOperativa = Maquinaria::where('estado', '!=', 'en_mantenimiento')->count();
         $flotaTotal = Maquinaria::count();
         $mensajesSinLeer = MensajeInterno::where('destinatario_id', $usuario->id)->where('leido', false)->count();
 
-        // Datos para Chart.js: 1) Pedidos por estado
-        $estadosOrden = ['solicitado', 'asignado', 'en_ruta', 'entregado', 'cancelado'];
-        $pedidosPorEstado = [];
-        foreach ($estadosOrden as $estado) {
-            $pedidosPorEstado[] = Pedido::where('estado', $estado)->count();
-        }
+        $materiales = Material::orderBy('stock_m3', 'desc')->get(['nombre', 'stock_m3', 'stock_minimo_m3']);
+        $maxStock = max(1, (float) $materiales->max('stock_m3'));
+        $maxStockRef = $maxStock * 1.12;
+        $materialesEnAlerta = $materiales->filter(fn ($m) => (float) $m->stock_m3 <= (float) $m->stock_minimo_m3)->count();
 
-        // Datos para Chart.js: 2) Stock de materiales (m3)
-        $materiales = Material::orderBy('nombre')->get(['nombre', 'stock_m3', 'stock_minimo_m3']);
+        $barrasPedidos = [
+            ['label' => 'Solicitado', 'count' => $conteoSolicitado, 'color' => '#a14b07'],
+            ['label' => 'Programado', 'count' => $conteoProgramado, 'color' => '#6366f1'],
+            ['label' => 'En tránsito', 'count' => $conteoTransito, 'color' => '#2f58d8'],
+            ['label' => 'Cancelado', 'count' => $conteoCancelado, 'color' => '#7c8aa0'],
+            ['label' => 'Entregado', 'count' => $conteoEntregado, 'color' => '#10b981'],
+        ];
+        $maxPedidoBar = max(1, max(array_column($barrasPedidos, 'count')));
 
         return view('resumen.index', [
             'usuario' => $usuario,
-            'ingresosFacturados' => $ingresosFacturados,
-            'ingresosCobrados' => $ingresosCobrados,
+            'periodo' => $periodo,
+            'mesActualKey' => $mesActualKey,
+            'etiquetaPeriodo' => $etiquetaPeriodo,
+            'ingresosSinIva' => $ingresosSinIva,
+            'facturadoCobrado' => $facturadoCobrado,
+            'facturadoTotalIva' => $facturadoTotalIva,
+            'gastoMantenimiento' => $gastoMantenimientoSinIva,
+            'gastoMantenimientoIva' => $gastoMantenimientoIva,
+            'gastoMantenimientoTotal' => $gastoMantenimientoTotal,
             'gastoNomina' => $gastoNomina,
-            'gastoMantenimiento' => $gastoMantenimiento,
             'egresosTotales' => $egresosTotales,
-            'utilidadEstimada' => $utilidadEstimada,
+            'resultadoEstimado' => $resultadoEstimado,
+            'principalGasto' => $principalGasto,
             'totalPedidos' => $totalPedidos,
-            'pedidosActivos' => $pedidosActivos,
+            'pedidosEnCurso' => $pedidosEnCurso,
+            'pedidosActivosTotal' => $pedidosActivosTotal,
+            'pedidosPorAsignarCodigos' => $pedidosPorAsignarCodigos,
             'flotaOperativa' => $flotaOperativa,
             'flotaTotal' => $flotaTotal,
             'mensajesSinLeer' => $mensajesSinLeer,
-            'chartFinanciero' => [
-                'labels' => ['Ingresos Facturados', 'Nómina Pagada', 'Mantenimiento Flota', 'Utilidad Estimada'],
-                'values' => [
-                    round($ingresosFacturados, 2),
-                    round($gastoNomina, 2),
-                    round($gastoMantenimiento, 2),
-                    round($utilidadEstimada, 2),
-                ],
-            ],
-            'chartPedidos' => [
-                'labels' => ['Solicitado', 'Asignado', 'En ruta', 'Entregado', 'Cancelado'],
-                'values' => $pedidosPorEstado,
-            ],
-            'chartMateriales' => [
-                'labels' => $materiales->pluck('nombre')->values(),
-                'stocks' => $materiales->pluck('stock_m3')->map(fn ($v) => (float) $v)->values(),
-                'minimos' => $materiales->pluck('stock_minimo_m3')->map(fn ($v) => (float) $v)->values(),
-            ],
+            'barrasPedidos' => $barrasPedidos,
+            'maxPedidoBar' => $maxPedidoBar,
+            'materiales' => $materiales,
+            'maxStockRef' => $maxStockRef,
+            'materialesEnAlerta' => $materialesEnAlerta,
         ]);
     }
 

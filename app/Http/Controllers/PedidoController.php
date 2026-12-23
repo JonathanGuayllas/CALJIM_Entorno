@@ -112,13 +112,15 @@ class PedidoController extends Controller
     }
 
     /**
-     * Lista pedidos según el rol RBAC (Admin ve todos, Operario sus asignados, Cliente los suyos).
+     * Lista pedidos según el rol RBAC con filtros por estado, búsqueda y panel de asignación.
      */
-    public function index()
+    public function index(Request $request)
     {
         self::asegurarDatosIniciales();
 
         $usuario = Auth::user();
+        $buscar = trim((string) $request->query('buscar', ''));
+
         $consulta = Pedido::with([
             'cliente',
             'operario',
@@ -133,17 +135,126 @@ class PedidoController extends Controller
             $consulta->where('operario_id', $usuario->id);
         }
 
-        $pedidos = $consulta->get();
+        if ($buscar !== '') {
+            $consulta->where(function ($q) use ($buscar) {
+                $q->where('codigo_pedido', 'like', "%{$buscar}%")
+                  ->orWhere('direccion_entrega', 'like', "%{$buscar}%")
+                  ->orWhereHas('cliente', fn ($qc) => $qc->where('nombre_completo', 'like', "%{$buscar}%"));
+            });
+        }
+
+        $todosPedidos = $consulta->get();
+
+        if ($usuario->rol === 'admin') {
+            $filtros = [
+                'por_asignar' => [
+                    'label' => 'Por asignar',
+                    'count' => $todosPedidos->where('estado', 'solicitado')->count(),
+                    'estados' => ['solicitado'],
+                ],
+                'programados' => [
+                    'label' => 'Programados',
+                    'count' => $todosPedidos->whereIn('estado', ['programado', 'confirmado'])->count(),
+                    'estados' => ['programado', 'confirmado'],
+                ],
+                'en_transito' => [
+                    'label' => 'En tránsito',
+                    'count' => $todosPedidos->whereIn('estado', ['en_transito', 'cargado'])->count(),
+                    'estados' => ['en_transito', 'cargado'],
+                ],
+                'cancelados' => [
+                    'label' => 'Cancelados',
+                    'count' => $todosPedidos->where('estado', 'cancelado')->count(),
+                    'estados' => ['cancelado'],
+                ],
+                'todos' => [
+                    'label' => 'Todos',
+                    'count' => $todosPedidos->count(),
+                    'estados' => null,
+                ],
+            ];
+            $filtroDefault = 'por_asignar';
+        } elseif ($usuario->rol === 'operario') {
+            $progCount = $todosPedidos->whereIn('estado', ['programado', 'confirmado'])->count();
+            $filtros = [
+                'programados' => [
+                    'label' => 'Programados',
+                    'count' => $progCount,
+                    'estados' => ['programado', 'confirmado'],
+                ],
+                'en_transito' => [
+                    'label' => 'En tránsito',
+                    'count' => $todosPedidos->whereIn('estado', ['en_transito', 'cargado'])->count(),
+                    'estados' => ['en_transito', 'cargado'],
+                ],
+                'entregados' => [
+                    'label' => 'Entregados',
+                    'count' => $todosPedidos->where('estado', 'entregado')->count(),
+                    'estados' => ['entregado'],
+                ],
+                'todos' => [
+                    'label' => 'Todos',
+                    'count' => $todosPedidos->count(),
+                    'estados' => null,
+                ],
+            ];
+            $filtroDefault = $progCount > 0 ? 'programados' : 'en_transito';
+        } else {
+            $filtros = [
+                'activos' => [
+                    'label' => 'Activos',
+                    'count' => $todosPedidos->whereIn('estado', ['solicitado', 'programado', 'confirmado', 'cargado', 'en_transito'])->count(),
+                    'estados' => ['solicitado', 'programado', 'confirmado', 'cargado', 'en_transito'],
+                ],
+                'entregados' => [
+                    'label' => 'Entregados',
+                    'count' => $todosPedidos->where('estado', 'entregado')->count(),
+                    'estados' => ['entregado'],
+                ],
+                'cancelados' => [
+                    'label' => 'Cancelados',
+                    'count' => $todosPedidos->where('estado', 'cancelado')->count(),
+                    'estados' => ['cancelado'],
+                ],
+                'todos' => [
+                    'label' => 'Todos',
+                    'count' => $todosPedidos->count(),
+                    'estados' => null,
+                ],
+            ];
+            $filtroDefault = 'activos';
+        }
+
+        $filtroActivo = (string) $request->query('filtro', $filtroDefault);
+        if (!array_key_exists($filtroActivo, $filtros)) {
+            $filtroActivo = $filtroDefault;
+        }
+
+        $estadosFiltro = $filtros[$filtroActivo]['estados'];
+        $pedidos = $estadosFiltro === null
+            ? $todosPedidos->values()
+            : $todosPedidos->whereIn('estado', $estadosFiltro)->values();
+
+        $pedidoId = (int) $request->query('pedido_id', 0);
+        $pedidoActivo = $pedidoId > 0
+            ? ($pedidos->firstWhere('id', $pedidoId) ?? $pedidos->first())
+            : $pedidos->first();
+
         $operarios = $usuario->rol === 'admin'
             ? Usuario::where('rol', 'operario')->where('estado', 1)->orderBy('nombre_completo')->get()
             : collect();
+
         $transportes = $usuario->rol === 'admin'
-            ? Maquinaria::where('tipo', 'volqueta')->orderBy('nombre')->get()
+            ? Maquinaria::orderByRaw("FIELD(tipo, 'volqueta', 'retroexcavadora', 'excavadora', 'cargadora', 'rodillo')")->orderBy('nombre')->get()
             : collect();
 
         return view('pedidos.index', [
             'usuario' => $usuario,
+            'buscar' => $buscar,
+            'filtros' => $filtros,
+            'filtroActivo' => $filtroActivo,
             'pedidos' => $pedidos,
+            'pedidoActivo' => $pedidoActivo,
             'operarios' => $operarios,
             'transportes' => $transportes,
         ]);
@@ -240,15 +351,75 @@ class PedidoController extends Controller
     }
 
     /**
-     * Actualiza estado y asignaciones del pedido según rol RBAC (RF-03).
+     * Actualiza el estado del pedido mediante acciones de flujo (solicitado → programado → en_transito → entregado / cancelado).
      */
     public function updateEstado(Request $request, Pedido $pedido)
     {
         $usuario = Auth::user();
+        $accion = (string) $request->input('accion', '');
 
+        if ($accion !== '') {
+            if ($accion === 'asignar_programar') {
+                if ($usuario->rol !== 'admin') {
+                    abort(403, 'Solo la administración puede asignar y programar pedidos.');
+                }
+                $datos = $request->validate([
+                    'operario_id' => ['required', 'exists:usuarios,id'],
+                    'maquinaria_transporte_id' => ['required', 'exists:maquinarias,id'],
+                ], [
+                    'operario_id.required' => 'Selecciona un operario antes de programar el pedido.',
+                    'maquinaria_transporte_id.required' => 'Selecciona una unidad para este despacho.',
+                ]);
+
+                $pedido->update([
+                    'operario_id' => $datos['operario_id'],
+                    'maquinaria_transporte_id' => $datos['maquinaria_transporte_id'],
+                    'estado' => 'programado',
+                ]);
+
+                return redirect()->route('pedidos.index', ['filtro' => 'programados', 'pedido_id' => $pedido->id])
+                    ->with('exito', "Pedido {$pedido->codigo_pedido} asignado y programado correctamente.");
+            }
+
+            if ($accion === 'iniciar_transito') {
+                if (!($usuario->rol === 'admin' || ($usuario->rol === 'operario' && (int) $pedido->operario_id === (int) $usuario->id))) {
+                    abort(403, 'No tienes permisos para iniciar este tránsito.');
+                }
+                $pedido->update(['estado' => 'en_transito']);
+                return redirect()->route('pedidos.index', ['filtro' => 'en_transito', 'pedido_id' => $pedido->id])
+                    ->with('exito', "Pedido {$pedido->codigo_pedido} ahora está en tránsito.");
+            }
+
+            if ($accion === 'marcar_entregado') {
+                if (!($usuario->rol === 'admin' || ($usuario->rol === 'operario' && (int) $pedido->operario_id === (int) $usuario->id))) {
+                    abort(403, 'No tienes permisos para finalizar este pedido.');
+                }
+                $pedido->update(['estado' => 'entregado']);
+                return redirect()->route('pedidos.index', ['filtro' => 'todos', 'pedido_id' => $pedido->id])
+                    ->with('exito', "Pedido {$pedido->codigo_pedido} marcado como entregado.");
+            }
+
+            if ($accion === 'cancelar') {
+                $puedeAdmin = $usuario->rol === 'admin';
+                $puedeCliente = $usuario->rol === 'cliente'
+                    && (int) $pedido->cliente_id === (int) $usuario->id
+                    && in_array($pedido->estado, ['solicitado', 'programado'], true);
+
+                if (!$puedeAdmin && !$puedeCliente) {
+                    abort(403, 'No puedes cancelar este pedido en su estado actual.');
+                }
+                $pedido->update(['estado' => 'cancelado']);
+                return redirect()->route('pedidos.index', ['filtro' => 'cancelados', 'pedido_id' => $pedido->id])
+                    ->with('exito', "Pedido {$pedido->codigo_pedido} cancelado.");
+            }
+
+            abort(422, 'Acción no válida.');
+        }
+
+        // Compatibilidad con actualización directa de estado
         if ($usuario->rol === 'admin') {
             $datos = $request->validate([
-                'estado' => ['required', 'in:solicitado,confirmado,cargado,en_transito,entregado,cancelado'],
+                'estado' => ['required', 'in:solicitado,programado,confirmado,cargado,en_transito,entregado,cancelado'],
                 'operario_id' => ['nullable', 'exists:usuarios,id'],
                 'maquinaria_transporte_id' => ['nullable', 'exists:maquinarias,id'],
             ]);
@@ -258,12 +429,12 @@ class PedidoController extends Controller
                 'operario_id' => $datos['operario_id'] ?? $pedido->operario_id,
                 'maquinaria_transporte_id' => $datos['maquinaria_transporte_id'] ?? $pedido->maquinaria_transporte_id,
             ]);
-        } elseif ($usuario->rol === 'operario' && $pedido->operario_id === $usuario->id) {
+        } elseif ($usuario->rol === 'operario' && (int) $pedido->operario_id === (int) $usuario->id) {
             $datos = $request->validate([
-                'estado' => ['required', 'in:confirmado,cargado,en_transito,entregado'],
+                'estado' => ['required', 'in:programado,confirmado,cargado,en_transito,entregado'],
             ]);
             $pedido->update(['estado' => $datos['estado']]);
-        } elseif ($usuario->rol === 'cliente' && $pedido->cliente_id === $usuario->id && $pedido->estado === 'solicitado') {
+        } elseif ($usuario->rol === 'cliente' && (int) $pedido->cliente_id === (int) $usuario->id && $pedido->estado === 'solicitado') {
             $pedido->update(['estado' => 'cancelado']);
         } else {
             abort(403, 'No tienes permisos para modificar este pedido.');
