@@ -4779,3 +4779,88 @@ body {
         grid-template-columns: 1fr;
     }
 }
+
+
+/* =========================================================================
+   VISOR 3D INTERACTIVO THREE.JS EN FLOTA Y EQUIPOS
+   ========================================================================= */
+.flota-model-box {
+    cursor: grab;
+    touch-action: pan-y;
+}
+
+.flota-model-box:active {
+    cursor: grabbing;
+}
+
+.flota-model-box canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+}
+
+.flota-model-box.three-ready .flota-model-svg {
+    display: none;
+}
+
+button.flota-3d-badge {
+    border: 1px solid #dce3ee;
+    cursor: pointer;
+    z-index: 3;
+    transition: background 0.15s ease, color 0.15s ease;
+}
+
+button.flota-3d-badge:hover {
+    background: #0f172a;
+    border-color: #0f172a;
+    color: #ffffff;
+}
+
+button.flota-3d-badge:focus-visible {
+    outline: 3px solid #2f58d8;
+    outline-offset: 2px;
+}
+
+dialog.flota-3d-dialog {
+    border: none;
+    border-radius: 16px;
+    padding: 20px 22px;
+    width: min(720px, 92vw);
+    background: #ffffff;
+    box-shadow: 0 24px 60px rgba(15, 23, 42, 0.28);
+}
+
+dialog.flota-3d-dialog::backdrop {
+    background: rgba(15, 23, 42, 0.58);
+    backdrop-filter: blur(2px);
+}
+
+.flota-3d-dialog-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 14px;
+}
+
+.flota-3d-canvas-wrap {
+    width: 100%;
+    height: 380px;
+    background: linear-gradient(180deg, #f1f5f9 0%, #e2e8f0 100%);
+    border-radius: 12px;
+    overflow: hidden;
+    cursor: grab;
+    touch-action: pan-y;
+}
+
+.flota-3d-canvas-wrap:active {
+    cursor: grabbing;
+}
+
+.flota-3d-dialog-foot {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 14px;
+}

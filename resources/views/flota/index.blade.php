@@ -8,6 +8,14 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ asset('css/estilos.css') }}?v={{ filemtime(public_path('css/estilos.css')) }}">
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+            "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
+        }
+    }
+    </script>
 </head>
 <body>
     <div class="dash-shell" data-node-id="78:1300">
@@ -112,10 +120,15 @@
                             }
                         @endphp
                         <article class="flota-card-v2">
-                            <!-- MINIATURA 3D (150px de alto) -->
-                            <div class="flota-model-box">
+                            <!-- MINIATURA 3D INTERACTIVA THREE.JS (150px de alto) -->
+                            <div
+                                class="flota-model-box"
+                                data-model-3d="{{ $maq->tipo }}"
+                                role="img"
+                                aria-label="Modelo 3D interactivo de {{ $maq->nombre }}"
+                            >
                                 @if($maq->tipo === 'volqueta')
-                                    <svg viewBox="0 0 220 120" class="flota-model-svg" aria-label="Modelo volqueta">
+                                    <svg viewBox="0 0 220 120" class="flota-model-svg" aria-hidden="true">
                                         <ellipse cx="110" cy="102" rx="76" ry="8" fill="#cbd5e1" opacity="0.65"/>
                                         <polygon points="88,42 184,32 174,78 88,78" fill="#f59e0b" stroke="#d97706" stroke-width="2"/>
                                         <line x1="112" y1="40" x2="108" y2="78" stroke="#d97706" stroke-width="2"/>
@@ -129,7 +142,7 @@
                                         <circle cx="158" cy="89" r="13" fill="#1e293b"/><circle cx="158" cy="89" r="5" fill="#e2e8f0"/>
                                     </svg>
                                 @elseif($maq->tipo === 'retroexcavadora')
-                                    <svg viewBox="0 0 220 120" class="flota-model-svg" aria-label="Modelo retroexcavadora">
+                                    <svg viewBox="0 0 220 120" class="flota-model-svg" aria-hidden="true">
                                         <ellipse cx="110" cy="102" rx="76" ry="8" fill="#cbd5e1" opacity="0.65"/>
                                         <polygon points="88,70 60,26 42,58 34,54 56,14 96,64" fill="#f59e0b"/>
                                         <polygon points="36,56 26,64 38,76 46,68" fill="#334155"/>
@@ -142,7 +155,7 @@
                                         <circle cx="92" cy="88" r="5" fill="#475569"/><circle cx="112" cy="88" r="5" fill="#475569"/><circle cx="132" cy="88" r="5" fill="#475569"/>
                                     </svg>
                                 @else
-                                    <svg viewBox="0 0 220 120" class="flota-model-svg" aria-label="Modelo maquinaria pesada">
+                                    <svg viewBox="0 0 220 120" class="flota-model-svg" aria-hidden="true">
                                         <ellipse cx="110" cy="102" rx="72" ry="8" fill="#cbd5e1" opacity="0.65"/>
                                         <polygon points="94,70 66,22 44,58 36,54 62,12 102,64" fill="#f59e0b"/>
                                         <polygon points="36,54 24,66 36,78 46,68" fill="#334155"/>
@@ -153,7 +166,14 @@
                                         <circle cx="92" cy="88" r="5" fill="#475569"/><circle cx="116" cy="88" r="5" fill="#475569"/><circle cx="140" cy="88" r="5" fill="#475569"/>
                                     </svg>
                                 @endif
-                                <span class="flota-3d-badge">3D</span>
+                                <button
+                                    type="button"
+                                    class="flota-3d-badge"
+                                    onclick='abrirVisor3D(@json($maq->tipo), @json($maq->nombre))'
+                                    aria-label="Ampliar modelo 3D de {{ $maq->nombre }}"
+                                >
+                                    3D
+                                </button>
                             </div>
 
                             <div class="flota-card-body-v2">
@@ -537,5 +557,25 @@
             }
         }
     </script>
+    <dialog id="modalVisor3d" class="flota-3d-dialog" aria-labelledby="visor3dTitle">
+        <div class="flota-3d-dialog-head">
+            <div>
+                <h2 id="visor3dTitle" class="mat-modal-title">Modelo 3D</h2>
+                <p class="mat-modal-sub">Arrastra para girar 360° · Rueda del ratón para acercar o alejar.</p>
+            </div>
+            <button type="button" class="auth-close-btn" onclick="document.getElementById('modalVisor3d').close()" aria-label="Cerrar visor 3D">×</button>
+        </div>
+        <div id="visor3dCanvasWrap" class="flota-3d-canvas-wrap"></div>
+        <div class="flota-3d-dialog-foot">
+            <button type="button" id="btnVisorReset" class="btn-flota-outline" style="height:38px; padding:0 16px;">
+                Restablecer vista
+            </button>
+            <button type="button" class="btn-inv-add-v2" style="height:38px; padding:0 18px;" onclick="document.getElementById('modalVisor3d').close()">
+                Cerrar
+            </button>
+        </div>
+    </dialog>
+
+    <script type="module" src="{{ asset('js/flota-3d.js') }}?v={{ filemtime(public_path('js/flota-3d.js')) }}"></script>
 </body>
 </html>
