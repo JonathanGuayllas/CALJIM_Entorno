@@ -13,59 +13,37 @@
     <div class="dash-shell" data-node-id="77:861">
         @include('partials.sidebar')
 
-        <!-- ==============================================================
-             CONTENIDO PRINCIPAL (Figma Node 77:864)
-             ============================================================== -->
-        <div class="dash-main">
-            <header class="dash-topbar">
-                <div>
-                    <div class="dash-topbar-title">Inventario</div>
-                    <div class="dash-topbar-sub">Operación CALJIM · Paquisha, Ecuador</div>
-                </div>
+        <div class="dash-main inv-page-v2">
+            <main class="dash-content inv-content-v2">
+                @php
+                    $totalM3 = $materiales->sum(fn ($m) => (float) $m->stock_m3);
+                @endphp
 
-                <div class="dash-topbar-right">
-                    <span class="dash-live-pill">
-                        <span class="dash-live-dot"></span>
-                        Base de datos MySQL activa
-                    </span>
-
-                    <form action="{{ route('logout') }}" method="POST" style="display:inline;">
-                        @csrf
-                        <button type="submit" class="dash-logout-btn">Salir ↗</button>
-                    </form>
-                </div>
-            </header>
-
-            <main class="dash-content">
-                <div class="dash-page-header">
+                <div class="inv-header-v2">
                     <div>
-                        <div class="dash-eyebrow">— CONTROL DE MATERIALES (RF-01 / RF-02)</div>
-                        <h1 class="dash-h1">Inventario disponible</h1>
-                        <p class="dash-sub">
-                            @if($esAdmin)
-                                Registra, actualiza las existencias en m³ y administra los precios referenciales por tipo de material.
-                            @else
-                                Consulta el stock en tiempo real y calcula el volumen en metros cúbicos (m³) para tu obra.
-                            @endif
+                        <h1 class="inv-h1-v2">Inventario</h1>
+                        <p class="inv-sub-v2">
+                            {{ $materiales->count() }} {{ $materiales->count() === 1 ? 'material' : 'materiales' }},
+                            {{ rtrim(rtrim(number_format($totalM3, 2, ',', '.'), '0'), ',') }} m³ en stock en Paquisha
                         </p>
                     </div>
 
-                    <div class="dash-header-actions">
-                        <form action="{{ route('inventario.index') }}" method="GET" class="dash-search-form">
+                    <div class="inv-header-actions-v2">
+                        <form action="{{ route('inventario.index') }}" method="GET" class="inv-search-form-v2">
                             <input
                                 type="text"
                                 name="buscar"
                                 value="{{ $buscar }}"
-                                class="dash-search-input"
-                                placeholder="Buscar por código o material..."
+                                class="inv-search-input-v2"
+                                placeholder="Buscar por código o material"
                             >
                             @if($buscar !== '')
-                                <a href="{{ route('inventario.index') }}" class="btn-inv-edit" style="text-decoration:none;">Limpiar</a>
+                                <a href="{{ route('inventario.index') }}" class="btn-inv-clear-v2">×</a>
                             @endif
                         </form>
 
                         @if($esAdmin)
-                            <button type="button" class="btn-dash-primary" onclick="abrirModalCrear()">
+                            <button type="button" class="btn-inv-add-v2" onclick="abrirModalCrear()">
                                 + Agregar material
                             </button>
                         @endif
@@ -82,155 +60,145 @@
                     </div>
                 @endif
 
-                <!-- TABLA DE MATERIALES EN STOCK -->
-                <section class="inv-card">
-                    <div class="inv-card-top">
-                        <h2 class="inv-card-title">Materiales en stock</h2>
-                        <span class="inv-count">{{ $materiales->count() }} {{ $materiales->count() === 1 ? 'producto' : 'productos' }}</span>
-                    </div>
+                <div class="inv-layout-grid">
+                    <!-- IZQUIERDA: GRID DE TARJETAS DE MATERIALES -->
+                    <section class="inv-cards-grid">
+                        @forelse($materiales as $mat)
+                            @php
+                                $stockNum = (float) $mat->stock_m3;
+                                $stockFmt = rtrim(rtrim(number_format($stockNum, 2, ',', '.'), '0'), ',');
+                                if ($stockFmt === '') { $stockFmt = '0'; }
+                                $precioFmt = number_format((float) $mat->precio_m3, 2, ',', '.');
+                                $cortoDesc = $mat->descripcion ?: 'Material pétreo seleccionado para obra';
+                            @endphp
+                            <article class="inv-mat-card">
+                                <div class="inv-mat-photo">
+                                    @if(!empty($mat->imagen_url))
+                                        <img src="{{ asset($mat->imagen_url) }}" alt="{{ $mat->nombre }}">
+                                    @else
+                                        <span>Foto de {{ mb_strtolower($mat->nombre) }}</span>
+                                    @endif
+                                </div>
 
-                    <div class="inv-table-wrap">
-                        <table class="inv-table">
-                            <thead>
-                                <tr>
-                                    <th>Código</th>
-                                    <th>Material</th>
-                                    <th>Existencia</th>
-                                    <th>Precio ref. / m³</th>
-                                    <th>Disponibilidad</th>
-                                    <th>Acciones</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @forelse($materiales as $mat)
-                                    <tr>
-                                        <td><span class="inv-code">{{ $mat->codigo }}</span></td>
-                                        <td>
-                                            <strong>{{ $mat->nombre }}</strong>
-                                            @if($mat->descripcion)
-                                                <div style="font-size:10px; color:#7b8799; margin-top:2px;">{{ $mat->descripcion }}</div>
-                                            @endif
-                                        </td>
-                                        <td><strong>{{ number_format($mat->stock_m3, 2) }} m³</strong></td>
-                                        <td>${{ number_format($mat->precio_m3, 2) }}</td>
-                                        <td>
-                                            @if(!$mat->disponible || $mat->stock_m3 <= 0)
-                                                <span class="inv-badge out">● Agotado</span>
-                                            @elseif($mat->stock_m3 <= $mat->stock_minimo_m3)
-                                                <span class="inv-badge low">● Stock bajo</span>
-                                            @else
-                                                <span class="inv-badge ok">● Disponible</span>
-                                            @endif
-                                        </td>
-                                        <td>
-                                            <div class="inv-actions">
-                                                @if($esAdmin)
-                                                    <button
-                                                        type="button"
-                                                        class="btn-inv-edit"
-                                                        onclick='abrirModalEditar(@json($mat))'
-                                                    >
-                                                        Editar
-                                                    </button>
+                                <div class="inv-mat-body">
+                                    <div class="inv-mat-meta">
+                                        <span class="inv-mat-code">{{ $mat->codigo }}</span>
+                                        @if(!$mat->disponible || $stockNum <= 0)
+                                            <span class="inv-mat-status out">● Agotado</span>
+                                        @elseif($stockNum <= (float) $mat->stock_minimo_m3)
+                                            <span class="inv-mat-status low">● Stock bajo</span>
+                                        @else
+                                            <span class="inv-mat-status ok">● Disponible</span>
+                                        @endif
+                                    </div>
 
-                                                    <form action="{{ route('inventario.destroy', $mat) }}" method="POST" onsubmit="return confirm('¿Seguro que deseas eliminar {{ $mat->nombre }} del inventario?');">
-                                                        @csrf
-                                                        @method('DELETE')
-                                                        <button type="submit" class="btn-inv-del">Eliminar</button>
-                                                    </form>
-                                                @else
-                                                    <button
-                                                        type="button"
-                                                        class="btn-inv-edit"
-                                                        onclick="seleccionarEnCalculadora('{{ $mat->id }}')"
-                                                    >
-                                                        Calcular m³
-                                                    </button>
-                                                @endif
-                                            </div>
-                                        </td>
-                                    </tr>
-                                @empty
-                                    <tr>
-                                        <td colspan="6" style="text-align:center; color:#7b8799; padding:32px;">
-                                            No se encontraron materiales con ese criterio de búsqueda.
-                                        </td>
-                                    </tr>
-                                @endforelse
-                            </tbody>
-                        </table>
-                    </div>
-                </section>
+                                    <div class="inv-mat-title">{{ $mat->nombre }}</div>
+                                    <div class="inv-mat-desc">{{ $cortoDesc }}</div>
 
-                <!-- CALCULADORA DE VOLUMEN EN METROS CÚBICOS (RF-02) -->
-                <section class="inv-card" id="calculadora">
-                    <div class="inv-card-top" style="margin-bottom:6px;">
-                        <h2 class="inv-card-title">Calculadora de volumen en metros cúbicos (m³) — RF-02</h2>
-                        <span class="inv-count">Cálculo automático con IVA (15%)</span>
-                    </div>
-                    <p class="dash-sub">Selecciona un material disponible e indica el volumen en m³ requerido para estimar el costo total.</p>
+                                    <div class="inv-mat-numbers">
+                                        <div class="inv-mat-stock">{{ $stockFmt }} <span>m³</span></div>
+                                        <div class="inv-mat-price">${{ $precioFmt }} / m³</div>
+                                    </div>
 
-                    <div class="calc-grid">
-                        <div class="auth-field">
-                            <label for="calc_material" class="auth-label">Material árido</label>
-                            <select id="calc_material" class="mat-input" onchange="calcularPresupuesto()">
+                                    <div class="inv-mat-actions">
+                                        @if($esAdmin)
+                                            <button
+                                                type="button"
+                                                class="btn-inv-card-edit"
+                                                onclick='abrirModalEditar(@json($mat))'
+                                            >
+                                                Editar
+                                            </button>
+
+                                            <form action="{{ route('inventario.destroy', $mat) }}" method="POST" onsubmit="return confirm('¿Seguro que deseas eliminar {{ $mat->nombre }} del inventario?');">
+                                                @csrf
+                                                @method('DELETE')
+                                                <button type="submit" class="btn-inv-trash" title="Eliminar material" aria-label="Eliminar {{ $mat->nombre }}">
+                                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>
+                                                </button>
+                                            </form>
+                                        @else
+                                            <button
+                                                type="button"
+                                                class="btn-inv-card-edit"
+                                                onclick="seleccionarEnCalculadora('{{ $mat->id }}')"
+                                            >
+                                                Cotizar volumen
+                                            </button>
+                                        @endif
+                                    </div>
+                                </div>
+                            </article>
+                        @empty
+                            <div class="inv-empty-v2">
+                                No se encontraron materiales con ese criterio de búsqueda.
+                            </div>
+                        @endforelse
+                    </section>
+
+                    <!-- DERECHA: PANEL OSCURO COTIZAR VOLUMEN (RF-02) -->
+                    <aside class="inv-quote-card" id="calculadora">
+                        <h2 class="inv-quote-title">Cotizar volumen</h2>
+
+                        <div class="inv-quote-field">
+                            <label for="calc_material" class="inv-quote-label">Material</label>
+                            <select id="calc_material" class="inv-quote-input" onchange="calcularPresupuesto()">
                                 @foreach($materiales as $mat)
                                     <option
                                         value="{{ $mat->id }}"
                                         data-precio="{{ $mat->precio_m3 }}"
                                         data-stock="{{ $mat->stock_m3 }}"
                                     >
-                                        {{ $mat->nombre }} (${{ number_format($mat->precio_m3, 2) }}/m³)
+                                        {{ $mat->nombre }} (${{ number_format((float) $mat->precio_m3, 2, ',', '.') }}/m³)
                                     </option>
                                 @endforeach
                             </select>
                         </div>
 
-                        <div class="auth-field">
-                            <label for="calc_volumen" class="auth-label">Volumen requerido (m³)</label>
+                        <div class="inv-quote-field">
+                            <label for="calc_volumen" class="inv-quote-label">Volumen (m³)</label>
                             <input
                                 type="number"
                                 id="calc_volumen"
-                                class="mat-input"
+                                class="inv-quote-input"
                                 value="10"
                                 min="0.5"
                                 step="0.5"
                                 oninput="calcularPresupuesto()"
                             >
                         </div>
-                    </div>
 
-                    <div class="calc-result-box">
-                        <div class="calc-metric">
-                            <span>Precio unitario / m³</span>
-                            <strong id="resUnitario">$0.00</strong>
-                        </div>
-                        <div class="calc-metric">
-                            <span>Subtotal material</span>
-                            <strong id="resSubtotal">$0.00</strong>
-                        </div>
-                        <div class="calc-metric">
-                            <span>IVA (15%)</span>
-                            <strong id="resIva">$0.00</strong>
-                        </div>
-                        <div class="calc-metric total">
-                            <span>Total estimado</span>
-                            <strong id="resTotal">$0.00</strong>
-                        </div>
-                    </div>
-                </section>
+                        <div class="inv-quote-divider"></div>
 
-                <div class="inv-notice-bar">
-                    Las existencias mostradas se consultan en tiempo real desde la tabla <strong>materiales</strong> de MySQL (<code>caljim_db</code>). Control de acceso RBAC activo: solo el rol <strong>Administrador</strong> puede crear, editar o eliminar materiales.
+                        <div class="inv-quote-row">
+                            <span>Subtotal</span>
+                            <strong id="resSubtotal">$0,00</strong>
+                        </div>
+                        <div class="inv-quote-row">
+                            <span>IVA (15 %)</span>
+                            <strong id="resIva">$0,00</strong>
+                        </div>
+
+                        <div class="inv-quote-total-wrap">
+                            <div class="inv-quote-total-label">Total estimado</div>
+                            <div class="inv-quote-total" id="resTotal">$0,00</div>
+                        </div>
+
+                        @if($usuario->rol === 'cliente')
+                            <a href="{{ route('pedidos.create') }}" class="btn-quote-lime">Crear pedido</a>
+                        @else
+                            <a href="{{ route('pedidos.index') }}" class="btn-quote-lime">
+                                {{ $esAdmin ? 'Crear pedido' : 'Ver despachos' }}
+                            </a>
+                        @endif
+                    </aside>
                 </div>
             </main>
         </div>
     </div>
 
     @if($esAdmin)
-        <!-- ==============================================================
-             MODAL AGREGAR / EDITAR MATERIAL (Figma Node 169:4487)
-             ============================================================== -->
+        <!-- MODAL AGREGAR / EDITAR MATERIAL -->
         <div id="matModalBackdrop" class="auth-modal-backdrop hidden">
             <div class="mat-modal-card" data-node-id="169:4487">
                 <div class="auth-header">
@@ -282,10 +250,6 @@
                         <span>Material disponible para pedidos</span>
                     </label>
 
-                    <p class="auth-terms" style="padding-top:12px;">
-                        Los cambios se guardan directamente en MySQL y actualizan la disponibilidad en la página pública.
-                    </p>
-
                     <button type="submit" class="auth-submit-btn" style="height:48px; margin-top:16px;">
                         Guardar material
                     </button>
@@ -295,6 +259,10 @@
     @endif
 
     <script>
+        function formatearUSD(valor) {
+            return '$' + valor.toFixed(2).replace('.', ',');
+        }
+
         function calcularPresupuesto() {
             const select = document.getElementById('calc_material');
             const volInput = document.getElementById('calc_volumen');
@@ -308,17 +276,17 @@
             const iva = subtotal * 0.15;
             const total = subtotal + iva;
 
-            document.getElementById('resUnitario').textContent = '$' + precio.toFixed(2);
-            document.getElementById('resSubtotal').textContent = '$' + subtotal.toFixed(2);
-            document.getElementById('resIva').textContent = '$' + iva.toFixed(2);
-            document.getElementById('resTotal').textContent = '$' + total.toFixed(2);
+            document.getElementById('resSubtotal').textContent = formatearUSD(subtotal);
+            document.getElementById('resIva').textContent = formatearUSD(iva);
+            document.getElementById('resTotal').textContent = formatearUSD(total);
         }
 
         function seleccionarEnCalculadora(id) {
             const select = document.getElementById('calc_material');
+            if (!select) return;
             select.value = id;
             calcularPresupuesto();
-            document.getElementById('calculadora').scrollIntoView({ behavior: 'smooth' });
+            document.getElementById('calculadora').scrollIntoView({ behavior: 'smooth', block: 'center' });
         }
 
         function abrirModalCrear() {
@@ -357,4 +325,3 @@
     </script>
 </body>
 </html>
-
