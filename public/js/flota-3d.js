@@ -1,30 +1,36 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const MODELS_BASE_URL = new URL('../models/', import.meta.url).href;
+const gltfLoader = new GLTFLoader();
 
 function crearMateriales() {
     return {
-        amarillo: new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.36, metalness: 0.18 }),
-        amarilloOsc: new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.45, metalness: 0.2 }),
-        azulHino: new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.32, metalness: 0.28 }),
-        azulOsc: new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.38, metalness: 0.25 }),
-        acero: new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.55, metalness: 0.55 }),
-        aceroClaro: new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.48, metalness: 0.5 }),
-        caucho: new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.88, metalness: 0.05 }),
-        cromo: new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.14, metalness: 0.9 }),
-        vidrio: new THREE.MeshStandardMaterial({
+        amarillo: new THREE.MeshPhysicalMaterial({ color: 0xf59e0b, roughness: 0.28, metalness: 0.22, clearcoat: 0.65, clearcoatRoughness: 0.18 }),
+        amarilloOsc: new THREE.MeshPhysicalMaterial({ color: 0xd97706, roughness: 0.38, metalness: 0.24, clearcoat: 0.4 }),
+        azulHino: new THREE.MeshPhysicalMaterial({ color: 0x2563eb, roughness: 0.24, metalness: 0.32, clearcoat: 0.85, clearcoatRoughness: 0.12 }),
+        azulOsc: new THREE.MeshPhysicalMaterial({ color: 0x1d4ed8, roughness: 0.30, metalness: 0.30, clearcoat: 0.75, clearcoatRoughness: 0.16 }),
+        acero: new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.48, metalness: 0.68 }),
+        aceroClaro: new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.38, metalness: 0.68 }),
+        caucho: new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.92, metalness: 0.04 }),
+        cromo: new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.10, metalness: 0.96 }),
+        vidrio: new THREE.MeshPhysicalMaterial({
             color: 0xbae6fd,
-            roughness: 0.08,
-            metalness: 0.2,
+            roughness: 0.06,
+            metalness: 0.15,
+            clearcoat: 1.0,
             transparent: true,
-            opacity: 0.72,
+            opacity: 0.62,
         }),
-        faro: new THREE.MeshStandardMaterial({ color: 0xfef9c3, emissive: 0xfde047, emissiveIntensity: 0.55, roughness: 0.2 }),
-        luzRoja: new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xdc2626, emissiveIntensity: 0.45, roughness: 0.3 }),
-        baliza: new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xf97316, emissiveIntensity: 0.6, roughness: 0.25 }),
-        arena: new THREE.MeshStandardMaterial({ color: 0xb6a997, roughness: 0.94, metalness: 0.02 }),
-        sombra: new THREE.MeshBasicMaterial({ color: 0x64748b, transparent: true, opacity: 0.18, depthWrite: false }),
+        faro: new THREE.MeshStandardMaterial({ color: 0xfef9c3, emissive: 0xfde047, emissiveIntensity: 0.8, roughness: 0.15 }),
+        luzRoja: new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xdc2626, emissiveIntensity: 0.55, roughness: 0.25 }),
+        baliza: new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xf97316, emissiveIntensity: 0.75, roughness: 0.2 }),
+        arena: new THREE.MeshStandardMaterial({ color: 0x9b9081, roughness: 0.98, metalness: 0.02, flatShading: true }),
+        reflectiva: new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xeab308, emissiveIntensity: 0.25, roughness: 0.3 }),
+        sombra: new THREE.ShadowMaterial({ opacity: 0.22 }),
     };
 }
 
@@ -149,13 +155,28 @@ function buildVolqueta() {
         addBox(tolva, 0.10, 0.98, 0.06, m.amarilloOsc, rx, 0.56, -0.85);
     }
 
-    // Carga de material pétreo dentro de la tolva
-    const cargaGeo = new THREE.CylinderGeometry(0.68, 1.15, 2.35, 8);
-    cargaGeo.rotateZ(Math.PI / 2);
+    // Carga de material pétreo irregular dentro de la tolva
+    const cargaGeo = new THREE.SphereGeometry(0.95, 18, 12);
+    const pos = cargaGeo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+        const vx = pos.getX(i);
+        const vy = pos.getY(i);
+        const vz = pos.getZ(i);
+        const ruido = 0.04 * Math.sin(vx * 7) * Math.cos(vz * 8);
+        pos.setY(i, vy > 0 ? vy * 0.42 + ruido : 0);
+    }
+    cargaGeo.computeVertexNormals();
     const carga = new THREE.Mesh(cargaGeo, m.arena);
-    carga.scale.set(1, 0.42, 0.68);
-    carga.position.set(-0.08, 1.02, 0);
+    carga.scale.set(1.42, 0.9, 0.72);
+    carga.position.set(-0.08, 0.78, 0);
     tolva.add(carga);
+
+    // Franjas reflectivas laterales de seguridad
+    for (const side of [0.85, -0.85]) {
+        for (const rx of [-1.15, -0.35, 0.45, 1.15]) {
+            addBox(tolva, 0.38, 0.055, 0.02, m.reflectiva, rx, 0.06, side);
+        }
+    }
 
     root.add(tolva);
 
@@ -424,7 +445,46 @@ const BUILDERS = {
     rodillo: buildRodillo,
 };
 
-function crearEscenaModelo(container, tipo, { zoom = false, autoRotate = true, cameraPos = [5.1, 2.9, 5.4] } = {}) {
+const GLB_TYPES = new Set(['volqueta', 'retroexcavadora', 'excavadora']);
+const glbCache = new Map();
+
+function cargarGlb(tipo) {
+    if (!GLB_TYPES.has(tipo)) return Promise.resolve(null);
+    if (!glbCache.has(tipo)) {
+        const url = `${MODELS_BASE_URL}${tipo}.glb?v=blender2`;
+        const promise = new Promise((resolve) => {
+            gltfLoader.load(
+                url,
+                (gltf) => resolve(gltf.scene),
+                undefined,
+                () => resolve(null)
+            );
+        });
+        glbCache.set(tipo, promise);
+    }
+    return glbCache.get(tipo);
+}
+
+function normalizarModelo(obj, targetSize = 4.6) {
+    const gb = new THREE.Box3().setFromObject(obj);
+    const gs = gb.getSize(new THREE.Vector3());
+    const gMax = Math.max(gs.x, gs.y, gs.z) || 1;
+    obj.scale.setScalar(targetSize / gMax);
+    const gb2 = new THREE.Box3().setFromObject(obj);
+    const gc2 = gb2.getCenter(new THREE.Vector3());
+    obj.position.x -= gc2.x;
+    obj.position.z -= gc2.z;
+    obj.position.y -= gb2.min.y;
+    obj.traverse((o) => {
+        if (o.isMesh) {
+            o.castShadow = true;
+            o.receiveShadow = true;
+        }
+    });
+    return obj;
+}
+
+function crearEscenaModelo(container, tipo, { zoom = false, autoRotate = true, cameraPos = [5.1, 2.7, 5.1] } = {}) {
     const builder = BUILDERS[tipo] || buildExcavadora;
     const width = Math.max(container.clientWidth, 240);
     const height = Math.max(container.clientHeight, 140);
@@ -441,35 +501,96 @@ function crearEscenaModelo(container, tipo, { zoom = false, autoRotate = true, c
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.08;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
     const scene = new THREE.Scene();
 
-    const hemi = new THREE.HemisphereLight(0xffffff, 0x94a3b8, 1.45);
+    // Iluminación de estudio realista con RoomEnvironment
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    pmrem.dispose();
+
+    const hemi = new THREE.HemisphereLight(0xffffff, 0x94a3b8, 1.25);
     scene.add(hemi);
 
-    const key = new THREE.DirectionalLight(0xffffff, 1.85);
-    key.position.set(6, 9, 6);
+    const key = new THREE.DirectionalLight(0xffffff, 2.2);
+    key.position.set(7, 11, 7);
+    key.castShadow = true;
+    key.shadow.mapSize.set(1024, 1024);
+    key.shadow.camera.near = 1;
+    key.shadow.camera.far = 30;
+    const d = 4.6;
+    key.shadow.camera.left = -d;
+    key.shadow.camera.right = d;
+    key.shadow.camera.top = d;
+    key.shadow.camera.bottom = -d;
+    key.shadow.bias = -0.0005;
     scene.add(key);
 
-    const rim = new THREE.DirectionalLight(0x93c5fd, 0.75);
-    rim.position.set(-6, 4, -5);
+    const rim = new THREE.DirectionalLight(0x93c5fd, 0.95);
+    rim.position.set(-6, 5, -5);
     scene.add(rim);
 
-    const model = builder();
-    scene.add(model);
+    // Plano receptor de sombra real
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(14, 14), new THREE.ShadowMaterial({ opacity: 0.22 }));
+    floor.rotation.x = -Math.PI / 2;
+    floor.receiveShadow = true;
+    scene.add(floor);
 
-    // Centrar cámara automáticamente según bounding box
-    const box = new THREE.Box3().setFromObject(model);
-    const center = box.getCenter(new THREE.Vector3());
-    const size = box.getSize(new THREE.Vector3());
-    const maxDim = Math.max(size.x, size.y, size.z);
+    let model = null;
+    let center = new THREE.Vector3(0, 1.1, 0);
+    let size = new THREE.Vector3(4.6, 2.2, 2.4);
+    let maxDim = 4.6;
 
     const camera = new THREE.PerspectiveCamera(34, width / height, 0.1, 100);
-    const defaultPos = new THREE.Vector3(...cameraPos).normalize().multiplyScalar(maxDim * 1.45).add(center);
+    let defaultPos = new THREE.Vector3(...cameraPos).normalize().multiplyScalar(maxDim * 1.45).add(center);
     camera.position.copy(defaultPos);
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.target.copy(center);
+
+    const aplicarModelo = (obj) => {
+        if (model) scene.remove(model);
+        model = obj;
+        scene.add(model);
+        const nb = new THREE.Box3().setFromObject(model);
+        center = nb.getCenter(new THREE.Vector3());
+        size = nb.getSize(new THREE.Vector3());
+        maxDim = Math.max(size.x, size.y, size.z);
+        defaultPos = new THREE.Vector3(...cameraPos).normalize().multiplyScalar(maxDim * 1.46).add(center);
+        camera.position.copy(defaultPos);
+        controls.target.copy(center);
+        controls.minDistance = maxDim * 0.72;
+        controls.maxDistance = maxDim * 3.0;
+        controls.update();
+    };
+
+    if (GLB_TYPES.has(tipo)) {
+        cargarGlb(tipo).then((glbScene) => {
+            if (glbScene) {
+                aplicarModelo(normalizarModelo(glbScene.clone(true), 4.6));
+            } else {
+                const fallback = builder();
+                fallback.traverse((o) => {
+                    if (o.isMesh && !(o.material instanceof THREE.ShadowMaterial) && !(o.material instanceof THREE.MeshBasicMaterial)) {
+                        o.castShadow = true;
+                        o.receiveShadow = true;
+                    }
+                });
+                aplicarModelo(fallback);
+            }
+        });
+    } else {
+        const proc = builder();
+        proc.traverse((o) => {
+            if (o.isMesh && !(o.material instanceof THREE.ShadowMaterial) && !(o.material instanceof THREE.MeshBasicMaterial)) {
+                o.castShadow = true;
+                o.receiveShadow = true;
+            }
+        });
+        aplicarModelo(proc);
+    }
     controls.enableDamping = true;
     controls.dampingFactor = 0.08;
     controls.enablePan = false;
@@ -574,7 +695,7 @@ window.abrirVisor3D = function (tipo, nombre) {
         visorActivo = crearEscenaModelo(wrapVisor, tipo, {
             zoom: true,
             autoRotate: true,
-            cameraPos: tipo === 'volqueta' ? [4.9, 2.4, 5.0] : [5.1, 2.8, 5.2],
+            cameraPos: tipo === 'volqueta' ? [5.0, 2.3, 4.6] : [5.2, 2.6, 5.0],
         });
     });
 };

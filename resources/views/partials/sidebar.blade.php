@@ -1,5 +1,22 @@
-<aside class="dash-sidebar dash-sidebar-v2" data-node-id="77:1232">
+@php
+    $palabrasMb = explode(' ', trim($usuario->nombre_completo));
+    $inicialesMb = strtoupper(substr($palabrasMb[0] ?? 'U', 0, 1) . substr($palabrasMb[1] ?? '', 0, 1));
+@endphp
+<div class="dash-mobile-bar">
+    <button type="button" class="dash-mobile-btn" id="dashMobileOpen" aria-expanded="false" aria-controls="dashSidebar" aria-label="Abrir menú">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    </button>
+    <div class="dash-mobile-brand">
+        <strong>CALJIM</strong>
+        <span>Portal de operaciones</span>
+    </div>
+    <div class="dash-avatar">{{ $inicialesMb }}</div>
+</div>
+<div class="dash-mobile-backdrop" id="dashMobileBackdrop" hidden></div>
+
+<aside class="dash-sidebar dash-sidebar-v2" id="dashSidebar" data-node-id="77:1232">
     <div class="dash-brand-v2">
+        <button type="button" class="dash-mobile-close" id="dashMobileClose" aria-label="Cerrar menú">×</button>
         <a href="{{ route('inicio') }}" class="dash-brand-title-v2" title="Ir a la página pública">CALJIM</a>
         <div class="dash-brand-sub-v2">Portal de operaciones</div>
     </div>
@@ -134,3 +151,33 @@
         </form>
     </div>
 </aside>
+
+<script>
+    (function () {
+        const sidebar = document.getElementById('dashSidebar');
+        const openBtn = document.getElementById('dashMobileOpen');
+        const closeBtn = document.getElementById('dashMobileClose');
+        const backdrop = document.getElementById('dashMobileBackdrop');
+        if (!sidebar || !openBtn) return;
+
+        function abrir() {
+            sidebar.classList.add('is-open');
+            backdrop.hidden = false;
+            openBtn.setAttribute('aria-expanded', 'true');
+            if (closeBtn) closeBtn.focus();
+        }
+        function cerrar() {
+            if (!sidebar.classList.contains('is-open')) return;
+            sidebar.classList.remove('is-open');
+            backdrop.hidden = true;
+            openBtn.setAttribute('aria-expanded', 'false');
+            openBtn.focus();
+        }
+
+        openBtn.addEventListener('click', abrir);
+        if (closeBtn) closeBtn.addEventListener('click', cerrar);
+        backdrop.addEventListener('click', cerrar);
+        document.addEventListener('keydown', (e) => { if (e.key === 'Escape') cerrar(); });
+        window.matchMedia('(min-width: 901px)').addEventListener('change', (e) => { if (e.matches) cerrar(); });
+    })();
+</script>

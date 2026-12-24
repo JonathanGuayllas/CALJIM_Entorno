@@ -4822,10 +4822,14 @@ button.flota-3d-badge:focus-visible {
 }
 
 dialog.flota-3d-dialog {
+    position: fixed;
+    inset: 0;
+    margin: auto;
     border: none;
     border-radius: 16px;
     padding: 20px 22px;
-    width: min(720px, 92vw);
+    width: min(740px, 92vw);
+    max-height: 92vh;
     background: #ffffff;
     box-shadow: 0 24px 60px rgba(15, 23, 42, 0.28);
 }
@@ -4863,4 +4867,122 @@ dialog.flota-3d-dialog::backdrop {
     justify-content: flex-end;
     gap: 10px;
     margin-top: 14px;
+}
+
+
+/* =========================================================================
+   SIDEBAR RESPONSIVO: BARRA SUPERIOR + DRAWER EN VENTANAS <= 900px
+   ========================================================================= */
+.dash-mobile-bar,
+.dash-mobile-close,
+.dash-mobile-backdrop {
+    display: none;
+}
+
+@media (max-width: 900px) {
+    .dash-shell {
+        flex-direction: column;
+    }
+
+    .dash-mobile-bar {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        position: sticky;
+        top: 0;
+        z-index: 900;
+        height: 56px;
+        padding: 0 14px;
+        background: #0e1729;
+        color: #ffffff;
+    }
+
+    .dash-mobile-btn {
+        width: 40px;
+        height: 40px;
+        border: none;
+        border-radius: 9px;
+        background: rgba(255, 255, 255, 0.08);
+        color: #ffffff;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+    }
+
+    .dash-mobile-btn:focus-visible,
+    .dash-mobile-close:focus-visible {
+        outline: 3px solid #60a5fa;
+        outline-offset: 2px;
+    }
+
+    .dash-mobile-brand {
+        display: flex;
+        flex-direction: column;
+        line-height: 1.1;
+        flex: 1;
+    }
+
+    .dash-mobile-brand strong {
+        font-size: 16px;
+        font-weight: 800;
+    }
+
+    .dash-mobile-brand span {
+        font-size: 10.5px;
+        color: #7e8da6;
+    }
+
+    .dash-mobile-backdrop:not([hidden]) {
+        display: block;
+        position: fixed;
+        inset: 0;
+        z-index: 1000;
+        background: rgba(15, 23, 42, 0.55);
+    }
+
+    .dash-sidebar.dash-sidebar-v2 {
+        position: fixed;
+        top: 0;
+        left: 0;
+        bottom: 0;
+        width: 260px;
+        height: 100dvh;
+        z-index: 1001;
+        overflow-y: auto;
+        transform: translateX(-100%);
+        transition: transform 0.22s ease;
+        box-shadow: 8px 0 30px rgba(0, 0, 0, 0.3);
+    }
+
+    .dash-sidebar.dash-sidebar-v2.is-open {
+        transform: translateX(0);
+    }
+
+    .dash-brand-v2 {
+        position: relative;
+    }
+
+    .dash-mobile-close {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        position: absolute;
+        top: 0;
+        right: 2px;
+        width: 34px;
+        height: 34px;
+        border: none;
+        border-radius: 8px;
+        background: rgba(255, 255, 255, 0.08);
+        color: #ffffff;
+        font-size: 20px;
+        cursor: pointer;
+    }
+}
+
+@media (max-width: 900px) and (prefers-reduced-motion: reduce) {
+    .dash-sidebar.dash-sidebar-v2 {
+        transition: none;
+    }
 }
