@@ -57,6 +57,48 @@
                     </button>
                 @endif
             </div>
+
+            <button type="button" class="site-nav-toggle" id="siteNavToggle" aria-label="Abrir menú de navegación" aria-expanded="false" aria-controls="siteMobileMenu">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+                    <line x1="3" y1="6" x2="21" y2="6"></line>
+                    <line x1="3" y1="12" x2="21" y2="12"></line>
+                    <line x1="3" y1="18" x2="21" y2="18"></line>
+                </svg>
+            </button>
+        </div>
+
+        <div class="site-mobile-menu" id="siteMobileMenu" hidden>
+            <nav class="site-mobile-nav" aria-label="Navegación móvil">
+                <a href="#servicios" class="nav-link" onclick="cerrarMenuMovil()">Servicios</a>
+                <a href="#materiales" class="nav-link" onclick="cerrarMenuMovil()">Materiales</a>
+                <a href="#nosotros" class="nav-link" onclick="cerrarMenuMovil()">Nosotros</a>
+                <a href="#contacto" class="nav-link" onclick="cerrarMenuMovil()">Contacto</a>
+            </nav>
+
+            <div class="site-mobile-actions">
+                @if($usuario)
+                    <div class="user-session-pill">
+                        <span>{{ $usuario->nombre_completo }}</span>
+                        <span class="user-role-tag">{{ $usuario->rol }}</span>
+                    </div>
+                    <a href="{{ route('inventario.index') }}" class="btn-login-primary">
+                        <span>Ir al Portal</span>
+                        <span>↗</span>
+                    </a>
+                    <form action="{{ route('logout') }}" method="POST" style="width:100%;">
+                        @csrf
+                        <button type="submit" class="btn-register-outline">Cerrar sesión</button>
+                    </form>
+                @else
+                    <button type="button" class="btn-register-outline" onclick="cerrarMenuMovil(); abrirModal('registro')">
+                        Registrarse
+                    </button>
+                    <button type="button" class="btn-login-primary" onclick="cerrarMenuMovil(); abrirModal('login')">
+                        <span>Iniciar sesión</span>
+                        <span>↗</span>
+                    </button>
+                @endif
+            </div>
         </div>
     </header>
 
@@ -1174,6 +1216,49 @@
             if (cap1) cap1.value = '';
             if (cap2) cap2.value = '';
         }
+
+        function cerrarMenuMovil() {
+            const btn = document.getElementById('siteNavToggle');
+            const menu = document.getElementById('siteMobileMenu');
+            if (!btn || !menu) return;
+            menu.hidden = true;
+            btn.setAttribute('aria-expanded', 'false');
+            btn.classList.remove('is-open');
+        }
+
+        (function () {
+            const header = document.querySelector('.site-header');
+            const btn = document.getElementById('siteNavToggle');
+            const menu = document.getElementById('siteMobileMenu');
+            if (!header || !btn || !menu) return;
+
+            btn.addEventListener('click', function () {
+                const abierto = menu.hidden;
+                menu.hidden = !abierto;
+                btn.setAttribute('aria-expanded', abierto ? 'true' : 'false');
+                btn.classList.toggle('is-open', abierto);
+            });
+
+            document.addEventListener('keydown', function (e) {
+                if (e.key === 'Escape' && !menu.hidden) {
+                    cerrarMenuMovil();
+                    btn.focus();
+                }
+            });
+
+            document.addEventListener('click', function (e) {
+                if (!menu.hidden && !header.contains(e.target)) {
+                    cerrarMenuMovil();
+                }
+            });
+
+            const mq = window.matchMedia('(min-width: 961px)');
+            if (mq.addEventListener) {
+                mq.addEventListener('change', function (e) {
+                    if (e.matches) cerrarMenuMovil();
+                });
+            }
+        })();
     </script>
 </body>
 </html>
