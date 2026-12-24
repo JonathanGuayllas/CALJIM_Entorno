@@ -61,6 +61,7 @@ Route::middleware('auth')->group(function () {
     // Módulo 5 y Cierre Web V1: Analítica Chart.js (RF-12), Facturación DomPDF (RF-11), Mensajería (RF-10), Personal y Perfil
     Route::get('/resumen', [DashboardController::class, 'resumen'])->name('resumen.index');
     Route::get('/facturas', [FacturaController::class, 'index'])->name('facturas.index');
+    Route::get('/facturas/exportar-csv', [FacturaController::class, 'exportCsv'])->name('facturas.csv');
     Route::post('/facturas', [FacturaController::class, 'store'])->name('facturas.store');
     Route::patch('/facturas/{factura}', [FacturaController::class, 'updateEstado'])->name('facturas.update');
     Route::get('/facturas/{factura}/pdf', [FacturaController::class, 'descargarPdf'])->name('facturas.pdf');

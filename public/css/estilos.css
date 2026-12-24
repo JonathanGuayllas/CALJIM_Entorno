@@ -5509,3 +5509,410 @@ dialog.flota-3d-dialog::backdrop {
         width: 100%;
     }
 }
+
+
+/* =========================================================================
+   FACTURACIÓN V2 (KPIs, TABLA LIMPIA, PANEL NUEVA FACTURA Y RESPONSIVIDAD)
+   ========================================================================= */
+.fac-page-v2 {
+    background: #f5f7fb;
+}
+
+.fac-content-v2 {
+    padding: 26px 30px 36px 30px;
+}
+
+.fac-header-v2 {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 18px;
+    flex-wrap: wrap;
+}
+
+.fac-h1-v2 {
+    margin: 0;
+    font-size: 32px;
+    font-weight: 800;
+    color: #0b1629;
+    letter-spacing: -0.025em;
+}
+
+.fac-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+    margin-bottom: 18px;
+}
+
+.fac-kpi-card {
+    background: #ffffff;
+    border: 1px solid #e3e8f0;
+    border-radius: 14px;
+    padding: 18px 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.fac-kpi-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: #64748b;
+}
+
+.fac-kpi-val {
+    font-size: 28px;
+    font-weight: 800;
+    color: #0b1629;
+    letter-spacing: -0.025em;
+    line-height: 1.15;
+}
+
+.fac-kpi-val.warn {
+    color: #b45309;
+}
+
+.fac-layout-v2 {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 330px;
+    gap: 18px;
+    align-items: start;
+}
+
+.fac-layout-v2.is-full {
+    grid-template-columns: 1fr;
+}
+
+.fac-card-v2 {
+    background: #ffffff;
+    border: 1px solid #e3e8f0;
+    border-radius: 14px;
+    padding: 18px 20px;
+    min-width: 0;
+}
+
+.fac-toolbar-v2 {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+}
+
+.fac-pills {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.fac-pill {
+    padding: 8px 14px;
+    border-radius: 9px;
+    border: 1px solid #d7dfeb;
+    background: #ffffff;
+    color: #0f172a;
+    font-size: 12.5px;
+    font-weight: 700;
+    text-decoration: none;
+    transition: background 0.15s ease, color 0.15s ease;
+}
+
+.fac-pill:hover {
+    background: #f1f5f9;
+}
+
+.fac-pill.active {
+    background: #0f172a;
+    border-color: #0f172a;
+    color: #ffffff;
+}
+
+.fac-search-form {
+    display: flex;
+}
+
+.fac-search-input {
+    width: 220px;
+    height: 38px;
+    border: 1px solid #d7dfeb;
+    border-radius: 9px;
+    background: #ffffff;
+    color: #0f172a;
+    font-family: inherit;
+    font-size: 12.5px;
+    padding: 0 12px;
+    outline: none;
+}
+
+.fac-search-input:focus {
+    border-color: #2f58d8;
+    box-shadow: 0 0 0 3px rgba(47, 88, 216, 0.1);
+}
+
+.fac-table-v2 {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12.5px;
+}
+
+.fac-table-v2 th {
+    text-align: left;
+    padding: 10px 10px;
+    font-size: 11px;
+    font-weight: 600;
+    color: #64748b;
+    border-bottom: 1px solid #e7eaf0;
+    white-space: nowrap;
+}
+
+.fac-table-v2 th.num,
+.fac-table-v2 td.num {
+    text-align: right;
+}
+
+.fac-table-v2 td {
+    padding: 14px 10px;
+    border-bottom: 1px solid #f1f4f9;
+    vertical-align: middle;
+}
+
+.fac-table-v2 tr:last-child td {
+    border-bottom: none;
+}
+
+.fac-cell-main {
+    font-weight: 800;
+    color: #0b1629;
+}
+
+.fac-cell-val {
+    font-weight: 600;
+    color: #0b1629;
+}
+
+.fac-cell-total {
+    font-size: 13.5px;
+    font-weight: 800;
+    color: #0b1629;
+}
+
+.fac-cell-sub {
+    font-size: 11px;
+    color: #64748b;
+    margin-top: 2px;
+}
+
+.fac-dot-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.fac-dot-status::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: currentColor;
+}
+
+.fac-dot-status.pagada { color: #059669; }
+.fac-dot-status.pendiente { color: #b45309; }
+.fac-dot-status.anulada { color: #dc2626; }
+
+.fac-row-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+.btn-fac-pdf {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 36px;
+    padding: 0 14px;
+    border: 1px solid #d7dfeb;
+    border-radius: 9px;
+    background: #ffffff;
+    color: #0f172a;
+    font-size: 12px;
+    font-weight: 700;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.btn-fac-pdf:hover {
+    background: #f1f5f9;
+}
+
+.btn-fac-pay {
+    height: 36px;
+    padding: 0 12px;
+    border: none;
+    border-radius: 9px;
+    background: #0f7644;
+    color: #ffffff;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.btn-fac-pay:hover {
+    background: #0c5f37;
+}
+
+.fac-empty-cell {
+    text-align: center;
+    padding: 28px 16px !important;
+    color: #64748b;
+}
+
+.fac-panel-v2 {
+    background: #ffffff;
+    border: 1px solid #e3e8f0;
+    border-radius: 14px;
+    padding: 20px;
+    position: sticky;
+    top: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.fac-panel-title {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 800;
+    color: #0b1629;
+}
+
+.fac-panel-form {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.fac-empty-panel {
+    background: #f8fafc;
+    border: 1px dashed #cbd5e1;
+    border-radius: 12px;
+    padding: 18px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    font-size: 12.5px;
+    color: #475569;
+    line-height: 1.45;
+}
+
+.fac-empty-panel p {
+    margin: 0;
+}
+
+.fac-breakdown-box {
+    background: #f4f6fa;
+    border-radius: 12px;
+    padding: 14px 15px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.fac-breakdown-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 12px;
+    color: #334155;
+}
+
+.fac-breakdown-total {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding-top: 10px;
+    margin-top: 4px;
+    border-top: 1px solid #dbe2ec;
+    font-size: 16px;
+    font-weight: 800;
+    color: #0b1629;
+}
+
+.fac-breakdown-total strong {
+    font-size: 20px;
+    letter-spacing: -0.02em;
+}
+
+.fac-check-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: #1e293b;
+    cursor: pointer;
+}
+
+.fac-check-row input {
+    width: 16px;
+    height: 16px;
+    accent-color: #2f58d8;
+}
+
+@media (max-width: 1120px) {
+    .fac-layout-v2 {
+        grid-template-columns: 1fr;
+    }
+
+    .fac-panel-v2 {
+        position: static;
+    }
+
+    .fac-content-v2 {
+        padding: 22px 20px 30px;
+    }
+}
+
+@media (max-width: 720px) {
+    .fac-kpi-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .fac-content-v2 {
+        padding: 16px 14px 28px;
+    }
+
+    .fac-h1-v2 {
+        font-size: 24px;
+    }
+
+    .fac-card-v2,
+    .fac-panel-v2 {
+        padding: 16px 14px;
+    }
+
+    .fac-search-form {
+        width: 100%;
+    }
+
+    .fac-search-input {
+        width: 100%;
+    }
+
+    .fac-table-v2 {
+        min-width: 560px;
+    }
+}
