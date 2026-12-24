@@ -8,7 +8,7 @@
     </button>
     <div class="dash-mobile-brand">
         <strong>CALJIM</strong>
-        <span>Portal de operaciones</span>
+        <span>{{ $usuario->rol === 'cliente' ? 'Portal de clientes' : 'Portal de operaciones' }}</span>
     </div>
     <div class="dash-avatar">{{ $inicialesMb }}</div>
 </div>
@@ -18,7 +18,7 @@
     <div class="dash-brand-v2">
         <button type="button" class="dash-mobile-close" id="dashMobileClose" aria-label="Cerrar menú">×</button>
         <a href="{{ route('inicio') }}" class="dash-brand-title-v2" title="Ir a la página pública">CALJIM</a>
-        <div class="dash-brand-sub-v2">Portal de operaciones</div>
+        <div class="dash-brand-sub-v2">{{ $usuario->rol === 'cliente' ? 'Portal de clientes' : 'Portal de operaciones' }}</div>
     </div>
 
     <nav class="dash-nav dash-nav-v2">
@@ -99,22 +99,22 @@
                 <span>Mis datos</span>
             </a>
         @else
-            <div class="dash-nav-group-label">Operación</div>
-            <a href="{{ route('inventario.index') }}" class="dash-nav-item dash-nav-item-v2 {{ request()->routeIs('inventario.*') ? 'active' : '' }}">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/></svg>
-                <span>Inventario</span>
+            <div class="dash-nav-group-label">Pedidos</div>
+            <a href="{{ route('pedidos.create') }}" class="dash-nav-item dash-nav-item-v2 {{ request()->routeIs('pedidos.create') ? 'active' : '' }}">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>
+                <span>Nuevo pedido</span>
             </a>
             <a href="{{ route('pedidos.index') }}" class="dash-nav-item dash-nav-item-v2 {{ request()->routeIs('pedidos.index') ? 'active' : '' }}">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6M9 16h4"/></svg>
                 <span>Mis pedidos</span>
             </a>
-            <a href="{{ route('pedidos.create') }}" class="dash-nav-item dash-nav-item-v2 {{ request()->routeIs('pedidos.create') ? 'active' : '' }}">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>
-                <span>Nuevo pedido</span>
-            </a>
             <a href="{{ route('seguimiento.index') }}" class="dash-nav-item dash-nav-item-v2 {{ request()->routeIs('seguimiento.*') ? 'active' : '' }}">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
                 <span>Seguimiento</span>
+            </a>
+            <a href="{{ route('inventario.index') }}" class="dash-nav-item dash-nav-item-v2 {{ request()->routeIs('inventario.*') ? 'active' : '' }}">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/></svg>
+                <span>Inventario</span>
             </a>
 
             <div class="dash-nav-group-label" style="margin-top:16px;">Mi cuenta</div>

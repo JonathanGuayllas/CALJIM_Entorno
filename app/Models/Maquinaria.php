@@ -31,4 +31,9 @@ class Maquinaria extends Model
             'nivel_combustible' => 'integer',
         ];
     }
+
+    public function mantenimientos()
+    {
+        return $this->hasMany(Mantenimiento::class, 'maquinaria_id');
+    }
 }

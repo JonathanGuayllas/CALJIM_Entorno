@@ -56,29 +56,80 @@ class MensajeController extends Controller
     }
 
     /**
-     * Bandeja de mensajería interna para todos los roles (RF-10).
+     * Bandeja unificada de mensajería interna para todos los roles (RF-10).
      */
     public function index(Request $request)
     {
         $usuario = Auth::user();
         self::asegurarDatosIniciales();
 
+        $filtro = $request->query('filtro', 'todos');
+        if (! in_array($filtro, ['todos', 'sin_leer', 'enviados'], true)) {
+            $filtro = 'todos';
+        }
+        $buscar = trim((string) $request->query('buscar', ''));
+        $verId = (int) $request->query('ver', 0);
         $preDestinatarioId = (int) $request->query('destinatario_id', 0);
         $prePedidoId = (int) $request->query('pedido_id', 0);
 
-        $recibidos = MensajeInterno::with(['remitente', 'pedido'])
-            ->where('destinatario_id', $usuario->id)
+        $todos = MensajeInterno::with(['remitente', 'destinatario', 'pedido.operario'])
+            ->where(function ($q) use ($usuario) {
+                $q->where('destinatario_id', $usuario->id)
+                    ->orWhere('remitente_id', $usuario->id);
+            })
             ->orderBy('fecha_envio', 'desc')
             ->orderBy('id', 'desc')
             ->get();
 
-        $enviados = MensajeInterno::with(['destinatario', 'pedido'])
-            ->where('remitente_id', $usuario->id)
-            ->orderBy('fecha_envio', 'desc')
-            ->orderBy('id', 'desc')
-            ->get();
+        // Marcar como leído automáticamente al abrir explícitamente un mensaje recibido
+        if ($verId > 0) {
+            $abierto = $todos->firstWhere('id', $verId);
+            if ($abierto && (int) $abierto->destinatario_id === (int) $usuario->id && ! $abierto->leido) {
+                $abierto->update(['leido' => true]);
+                $abierto->leido = true;
+            }
+        }
 
-        $noLeidos = $recibidos->where('leido', false)->count();
+        $noLeidos = $todos->filter(function (MensajeInterno $m) use ($usuario) {
+            return (int) $m->destinatario_id === (int) $usuario->id && ! $m->leido;
+        })->count();
+
+        $mensajes = $todos->filter(function (MensajeInterno $m) use ($usuario, $filtro, $buscar) {
+            $esEnviado = (int) $m->remitente_id === (int) $usuario->id;
+            $esSinLeer = ! $esEnviado && ! $m->leido;
+
+            if ($filtro === 'sin_leer' && ! $esSinLeer) {
+                return false;
+            }
+            if ($filtro === 'enviados' && ! $esEnviado) {
+                return false;
+            }
+
+            if ($buscar !== '') {
+                $q = mb_strtolower($buscar);
+                $asunto = mb_strtolower((string) $m->asunto);
+                $contenido = mb_strtolower((string) $m->contenido);
+                $rem = mb_strtolower((string) $m->remitente?->nombre_completo);
+                $dest = mb_strtolower((string) $m->destinatario?->nombre_completo);
+                $ped = mb_strtolower((string) $m->pedido?->codigo_pedido);
+
+                return str_contains($asunto, $q)
+                    || str_contains($contenido, $q)
+                    || str_contains($rem, $q)
+                    || str_contains($dest, $q)
+                    || str_contains($ped, $q);
+            }
+
+            return true;
+        })->values();
+
+        $mensajeActivo = null;
+        if ($verId > 0) {
+            $mensajeActivo = $mensajes->firstWhere('id', $verId) ?? $todos->firstWhere('id', $verId);
+        }
+        if (! $mensajeActivo) {
+            $mensajeActivo = $mensajes->first();
+        }
 
         $destinatariosQuery = Usuario::where('id', '!=', $usuario->id)
             ->where('estado', 1)
@@ -100,8 +151,10 @@ class MensajeController extends Controller
 
         return view('mensajes.index', [
             'usuario' => $usuario,
-            'recibidos' => $recibidos,
-            'enviados' => $enviados,
+            'mensajes' => $mensajes,
+            'mensajeActivo' => $mensajeActivo,
+            'filtro' => $filtro,
+            'buscar' => $buscar,
             'noLeidos' => $noLeidos,
             'destinatarios' => $destinatarios,
             'pedidos' => $pedidos,
@@ -111,7 +164,7 @@ class MensajeController extends Controller
     }
 
     /**
-     * Envía un nuevo mensaje interno operativo (RF-10).
+     * Envía un nuevo mensaje interno o una respuesta rápida (RF-10).
      */
     public function store(Request $request)
     {
@@ -125,7 +178,7 @@ class MensajeController extends Controller
             'contenido' => 'required|string|max:2000',
         ]);
 
-        MensajeInterno::create([
+        $nuevo = MensajeInterno::create([
             'remitente_id' => $usuario->id,
             'destinatario_id' => $data['destinatario_id'],
             'pedido_id' => $data['pedido_id'] ?: null,
@@ -136,12 +189,54 @@ class MensajeController extends Controller
             'fecha_envio' => now(),
         ]);
 
-        return redirect()->route('mensajes.index')
+        return redirect()->route('mensajes.index', ['ver' => $nuevo->id])
             ->with('status', 'Mensaje enviado correctamente.');
     }
 
     /**
-     * Marca un mensaje recibido como leído.
+     * Reenvía un aviso (ej. cambio de ruta del cliente) al conductor del pedido vinculado (Solo Admin).
+     */
+    public function reenviarConductor(MensajeInterno $mensaje)
+    {
+        $admin = Auth::user();
+        if ($admin->rol !== 'admin') {
+            abort(403, 'Solo la administración puede reenviar avisos al conductor.');
+        }
+
+        $mensaje->load(['remitente', 'pedido.operario']);
+        $conductor = $mensaje->pedido?->operario
+            ?? Usuario::where('rol', 'operario')->where('estado', 1)->first();
+
+        if (! $conductor) {
+            return redirect()->route('mensajes.index', ['ver' => $mensaje->id])
+                ->withErrors(['reenviar' => 'No hay un conductor activo disponible para reenviar este mensaje.']);
+        }
+
+        if ((int) $mensaje->destinatario_id === (int) $admin->id && ! $mensaje->leido) {
+            $mensaje->update(['leido' => true]);
+        }
+
+        $asunto = str_starts_with($mensaje->asunto, 'Reenvío:')
+            ? $mensaje->asunto
+            : 'Reenvío: ' . $mensaje->asunto;
+
+        $reenviado = MensajeInterno::create([
+            'remitente_id' => $admin->id,
+            'destinatario_id' => $conductor->id,
+            'pedido_id' => $mensaje->pedido_id,
+            'tipo' => $mensaje->tipo,
+            'asunto' => mb_substr($asunto, 0, 150),
+            'contenido' => 'Aviso de ' . ($mensaje->remitente?->nombre_completo ?? 'Cliente') . ': ' . $mensaje->contenido,
+            'leido' => false,
+            'fecha_envio' => now(),
+        ]);
+
+        return redirect()->route('mensajes.index', ['ver' => $reenviado->id])
+            ->with('status', "Mensaje reenviado a {$conductor->nombre_completo}.");
+    }
+
+    /**
+     * Mantiene compatibilidad de ruta PATCH para marcar un mensaje como leído.
      */
     public function marcarLeido(MensajeInterno $mensaje)
     {
@@ -152,7 +247,7 @@ class MensajeController extends Controller
 
         $mensaje->update(['leido' => true]);
 
-        return redirect()->route('mensajes.index')
+        return redirect()->route('mensajes.index', ['ver' => $mensaje->id])
             ->with('status', 'Mensaje marcado como leído.');
     }
 }

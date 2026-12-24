@@ -22,4 +22,9 @@ class DetallePedidoMaquinaria extends Model
     {
         return $this->belongsTo(Maquinaria::class, 'maquinaria_id');
     }
+
+    public function pedido()
+    {
+        return $this->belongsTo(Pedido::class, 'pedido_id');
+    }
 }

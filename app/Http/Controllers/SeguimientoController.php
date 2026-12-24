@@ -143,10 +143,10 @@ class SeguimientoController extends Controller
     public function datosGps(Pedido $pedido)
     {
         $usuario = Auth::user();
-        if ($usuario->rol === 'cliente' && $pedido->cliente_id !== $usuario->id) {
+        if ($usuario->rol === 'cliente' && (int) $pedido->cliente_id !== (int) $usuario->id) {
             abort(403);
         }
-        if ($usuario->rol === 'operario' && $pedido->operario_id !== $usuario->id) {
+        if ($usuario->rol === 'operario' && (int) $pedido->operario_id !== (int) $usuario->id) {
             abort(403);
         }
 
@@ -190,6 +190,9 @@ class SeguimientoController extends Controller
         ]);
 
         $pedido = Pedido::findOrFail($datos['pedido_id']);
+        if ($usuario->rol === 'operario' && (int) $pedido->operario_id !== (int) $usuario->id) {
+            abort(403, 'Solo puedes registrar coordenadas GPS en pedidos asignados a ti.');
+        }
         $maquinariaId = $pedido->maquinaria_transporte_id
             ?? Maquinaria::first()?->id;
 

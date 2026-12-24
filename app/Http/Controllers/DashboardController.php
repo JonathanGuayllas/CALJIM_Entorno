@@ -13,6 +13,7 @@ use App\Models\Usuario;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 
 class DashboardController extends Controller
@@ -151,27 +152,114 @@ class DashboardController extends Controller
     }
 
     /**
-     * Gestión de Personal y Clientes (Admin).
+    /**
+     * Valida cédula ecuatoriana (10 dígitos, algoritmo módulo 10) o RUC (13 dígitos).
      */
-    public function usuarios()
+    public static function validarCedulaORuc(string $valor, bool $soloCedula = false): bool
+    {
+        $valor = trim($valor);
+        if (! preg_match('/^\d+$/', $valor)) {
+            return false;
+        }
+        if (preg_match('/^(\d)\1+$/', $valor)) {
+            return false;
+        }
+
+        $len = strlen($valor);
+        if ($len === 10) {
+            $prov = (int) substr($valor, 0, 2);
+            if (! (($prov >= 1 && $prov <= 24) || $prov === 30)) {
+                return false;
+            }
+            $tercer = (int) $valor[2];
+            if ($tercer > 5) {
+                return false;
+            }
+            $coef = [2, 1, 2, 1, 2, 1, 2, 1, 2];
+            $suma = 0;
+            for ($i = 0; $i < 9; $i++) {
+                $p = ((int) $valor[$i]) * $coef[$i];
+                if ($p >= 10) {
+                    $p -= 9;
+                }
+                $suma += $p;
+            }
+            $digito = (10 - ($suma % 10)) % 10;
+
+            return $digito === (int) $valor[9];
+        }
+
+        if ($len === 13 && ! $soloCedula) {
+            $prov = (int) substr($valor, 0, 2);
+            if (! (($prov >= 1 && $prov <= 24) || $prov === 30)) {
+                return false;
+            }
+            if (substr($valor, 10, 3) === '000') {
+                return false;
+            }
+            $tercer = (int) $valor[2];
+            if ($tercer <= 5) {
+                return self::validarCedulaORuc(substr($valor, 0, 10), true);
+            }
+
+            return $tercer === 6 || $tercer === 9;
+        }
+
+        return false;
+    }
+
+    public function usuarios(Request $request)
     {
         $usuario = Auth::user();
         if ($usuario->rol !== 'admin') {
             abort(403, 'Acceso denegado: módulo exclusivo de Administración.');
         }
 
-        $usuarios = Usuario::orderByRaw("FIELD(rol, 'admin', 'operario', 'cliente')")
+        $rolFiltro = $request->query('rol', 'todos');
+        if (! in_array($rolFiltro, ['todos', 'operario', 'cliente', 'admin'], true)) {
+            $rolFiltro = 'todos';
+        }
+        $buscar = trim((string) $request->query('buscar', ''));
+
+        $todos = Usuario::orderByRaw("FIELD(rol, 'operario', 'cliente', 'admin')")
             ->orderBy('nombre_completo')
             ->get();
+
+        $conteoTodos = $todos->count();
+        $conteoOperarios = $todos->where('rol', 'operario')->count();
+        $conteoClientes = $todos->where('rol', 'cliente')->count();
+        $conteoAdmins = $todos->where('rol', 'admin')->count();
+
+        $usuarios = $todos->filter(function (Usuario $u) use ($rolFiltro, $buscar) {
+            if ($rolFiltro !== 'todos' && $u->rol !== $rolFiltro) {
+                return false;
+            }
+            if ($buscar !== '') {
+                $q = mb_strtolower($buscar);
+                $nom = mb_strtolower((string) $u->nombre_completo);
+                $mail = mb_strtolower((string) $u->email);
+                $ced = mb_strtolower((string) $u->cedula_ruc);
+
+                return str_contains($nom, $q) || str_contains($mail, $q) || str_contains($ced, $q);
+            }
+
+            return true;
+        })->values();
 
         return view('usuarios.index', [
             'usuario' => $usuario,
             'usuarios' => $usuarios,
+            'rolFiltro' => $rolFiltro,
+            'buscar' => $buscar,
+            'conteoTodos' => $conteoTodos,
+            'conteoOperarios' => $conteoOperarios,
+            'conteoClientes' => $conteoClientes,
+            'conteoAdmins' => $conteoAdmins,
         ]);
     }
 
     /**
-     * Registra un nuevo operario desde el panel administrativo (con Bcrypt).
+     * Registra un nuevo operario con contraseña temporal que deberá cambiar al ingresar.
      */
     public function storeOperario(Request $request)
     {
@@ -182,18 +270,29 @@ class DashboardController extends Controller
         $data = $request->validate([
             'nombre_completo' => 'required|string|max:120',
             'email' => 'required|email|max:120|unique:usuarios,email',
-            'cedula_ruc' => 'required|string|max:20|unique:usuarios,cedula_ruc',
+            'cedula_ruc' => [
+                'required',
+                'string',
+                'max:20',
+                'unique:usuarios,cedula_ruc',
+                function ($attribute, $value, $fail) {
+                    if (! self::validarCedulaORuc((string) $value, true)) {
+                        $fail('La cédula ingresada no es válida en Ecuador.');
+                    }
+                },
+            ],
             'telefono' => 'required|string|max:20|unique:usuarios,telefono',
             'licencia_conducir' => 'nullable|string|max:50',
             'tarifa_hora' => 'required|numeric|min:1',
             'direccion' => 'nullable|string|max:255',
-            'password' => ['required', Password::min(8)->numbers()->symbols()],
         ]);
+
+        $claveTemporal = 'Caljim#' . strtoupper(Str::random(4)) . random_int(10, 99);
 
         Usuario::create([
             'nombre_completo' => trim($data['nombre_completo']),
             'email' => strtolower(trim($data['email'])),
-            'password' => Hash::make($data['password'], ['rounds' => 12]),
+            'password' => Hash::make($claveTemporal, ['rounds' => 12]),
             'rol' => 'operario',
             'cedula_ruc' => trim($data['cedula_ruc']),
             'telefono' => trim($data['telefono']),
@@ -201,10 +300,66 @@ class DashboardController extends Controller
             'licencia_conducir' => $data['licencia_conducir'] ?: 'Tipo E - Profesional',
             'tarifa_hora' => $data['tarifa_hora'],
             'estado' => true,
+            'debe_cambiar_password' => true,
         ]);
 
         return redirect()->route('usuarios.index')
-            ->with('status', "Operario «{$data['nombre_completo']}» registrado correctamente.");
+            ->with('status', "Operario «{$data['nombre_completo']}» registrado. Clave temporal: {$claveTemporal} (deberá cambiarla al iniciar sesión).");
+    }
+
+    /**
+     * Edita los datos de un usuario desde el directorio administrativo.
+     */
+    public function updateUsuario(Request $request, Usuario $usuarioTarget)
+    {
+        if (Auth::user()->rol !== 'admin') {
+            abort(403, 'Solo la administración puede editar usuarios.');
+        }
+
+        $soloCedula = $usuarioTarget->rol === 'operario';
+
+        $rules = [
+            'nombre_completo' => 'required|string|max:120',
+            'email' => 'required|email|max:120|unique:usuarios,email,' . $usuarioTarget->id,
+            'cedula_ruc' => [
+                'required',
+                'string',
+                'max:20',
+                'unique:usuarios,cedula_ruc,' . $usuarioTarget->id,
+                function ($attribute, $value, $fail) use ($soloCedula) {
+                    if (! self::validarCedulaORuc((string) $value, $soloCedula)) {
+                        $fail($soloCedula ? 'La cédula ingresada no es válida en Ecuador.' : 'La cédula o RUC ingresado no es válido.');
+                    }
+                },
+            ],
+            'telefono' => 'required|string|max:20|unique:usuarios,telefono,' . $usuarioTarget->id,
+            'direccion' => 'nullable|string|max:255',
+        ];
+
+        if ($usuarioTarget->rol === 'operario') {
+            $rules['licencia_conducir'] = 'nullable|string|max:50';
+            $rules['tarifa_hora'] = 'required|numeric|min:1';
+        }
+
+        $data = $request->validate($rules);
+
+        $update = [
+            'nombre_completo' => trim($data['nombre_completo']),
+            'email' => strtolower(trim($data['email'])),
+            'cedula_ruc' => trim($data['cedula_ruc']),
+            'telefono' => trim($data['telefono']),
+            'direccion' => $data['direccion'] ?: 'Paquisha, Zamora Chinchipe',
+        ];
+
+        if ($usuarioTarget->rol === 'operario') {
+            $update['licencia_conducir'] = $data['licencia_conducir'] ?: 'Tipo E - Profesional';
+            $update['tarifa_hora'] = $data['tarifa_hora'];
+        }
+
+        $usuarioTarget->update($update);
+
+        return redirect()->route('usuarios.index')
+            ->with('status', "Datos de «{$update['nombre_completo']}» actualizados.");
     }
 
     /**
@@ -239,19 +394,29 @@ class DashboardController extends Controller
     }
 
     /**
-     * Actualiza datos personales y contraseña opcional del usuario autenticado.
+     * Actualiza datos personales del usuario autenticado (sin contraseña).
      */
     public function updatePerfil(Request $request)
     {
         $usuario = Auth::user();
+        $soloCedula = $usuario->rol === 'operario';
 
         $data = $request->validate([
             'nombre_completo' => 'required|string|max:120',
             'telefono' => 'required|string|max:20|unique:usuarios,telefono,' . $usuario->id,
-            'cedula_ruc' => 'required|string|max:20|unique:usuarios,cedula_ruc,' . $usuario->id,
+            'cedula_ruc' => [
+                'required',
+                'string',
+                'max:20',
+                'unique:usuarios,cedula_ruc,' . $usuario->id,
+                function ($attribute, $value, $fail) use ($soloCedula) {
+                    if (! self::validarCedulaORuc((string) $value, $soloCedula)) {
+                        $fail($soloCedula ? 'La cédula ingresada no es válida en Ecuador.' : 'La cédula o RUC ingresado no es válido.');
+                    }
+                },
+            ],
             'direccion' => 'nullable|string|max:255',
             'licencia_conducir' => 'nullable|string|max:50',
-            'password' => ['nullable', 'confirmed', Password::min(8)->numbers()->symbols()],
         ]);
 
         $update = [
@@ -265,13 +430,39 @@ class DashboardController extends Controller
             $update['licencia_conducir'] = $data['licencia_conducir'];
         }
 
-        if (!empty($data['password'])) {
-            $update['password'] = Hash::make($data['password'], ['rounds' => 12]);
-        }
-
         $usuario->update($update);
 
         return redirect()->route('perfil.index')
             ->with('status', 'Tus datos personales fueron actualizados correctamente.');
+    }
+
+    /**
+     * Actualiza la contraseña validando la contraseña actual en el servidor.
+     */
+    public function updatePassword(Request $request)
+    {
+        $usuario = Auth::user();
+
+        $data = $request->validate([
+            'current_password' => 'required|string',
+            'password' => ['required', 'confirmed', Password::min(8)->numbers()->symbols()],
+        ], [
+            'current_password.required' => 'Ingresa tu contraseña actual.',
+            'password.confirmed' => 'La confirmación de la nueva contraseña no coincide.',
+        ]);
+
+        if (! Hash::check($data['current_password'], $usuario->password)) {
+            return back()->withErrors([
+                'current_password' => 'La contraseña actual no es correcta.',
+            ]);
+        }
+
+        $usuario->update([
+            'password' => Hash::make($data['password'], ['rounds' => 12]),
+            'debe_cambiar_password' => false,
+        ]);
+
+        return redirect()->route('perfil.index')
+            ->with('status', 'Tu contraseña ha sido actualizada correctamente.');
     }
 }

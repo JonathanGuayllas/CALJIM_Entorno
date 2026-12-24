@@ -261,7 +261,7 @@ class PedidoController extends Controller
     }
 
     /**
-     * Muestra el formulario "Arma tu pedido" (ClienteNuevoPedido de Figma).
+     * Muestra el formulario "Nuevo pedido" con tarjetas de materiales/maquinaria, disponibilidad y resumen con IVA.
      */
     public function create()
     {
@@ -269,17 +269,55 @@ class PedidoController extends Controller
 
         $usuario = Auth::user();
         $materiales = Material::where('disponible', true)->where('stock_m3', '>', 0)->orderBy('id')->get();
-        $maquinarias = Maquinaria::where('estado', '!=', 'en_mantenimiento')->orderBy('id')->get();
+        $maquinarias = Maquinaria::with(['mantenimientos' => fn ($q) => $q->where('estado', 'pendiente')])
+            ->orderBy('id')
+            ->get();
+
+        $hoy = now()->startOfDay();
+        foreach ($maquinarias as $maq) {
+            $tieneAtrasado = $maq->mantenimientos->contains(function ($m) use ($hoy) {
+                return $m->fecha_programada && $m->fecha_programada->lt($hoy);
+            });
+            $maq->bloqueada_mantenimiento = ($maq->estado === 'en_mantenimiento') || $tieneAtrasado;
+            $maq->motivo_bloqueo = $maq->estado === 'en_mantenimiento'
+                ? 'En mantenimiento'
+                : ($tieneAtrasado ? 'Mantenimiento atrasado' : '');
+        }
+
+        $reservasMaquinaria = DetallePedidoMaquinaria::with('pedido')
+            ->whereHas('pedido', function ($q) {
+                $q->whereNotIn('estado', ['cancelado', 'entregado'])
+                    ->whereNotNull('fecha_entrega_estimada');
+            })
+            ->get()
+            ->map(function (DetallePedidoMaquinaria $det) {
+                $inicio = $det->pedido?->fecha_entrega_estimada;
+                if (! $inicio) {
+                    return null;
+                }
+                $fin = $inicio->copy()->addMinutes((int) round((float) $det->horas_alquiler * 60));
+
+                return [
+                    'maquinaria_id' => (int) $det->maquinaria_id,
+                    'inicio' => $inicio->format('Y-m-d\TH:i:s'),
+                    'fin' => $fin->format('Y-m-d\TH:i:s'),
+                    'codigo' => $det->pedido?->codigo_pedido ?? '',
+                ];
+            })
+            ->filter()
+            ->values()
+            ->all();
 
         return view('pedidos.create', [
             'usuario' => $usuario,
             'materiales' => $materiales,
             'maquinarias' => $maquinarias,
+            'reservasMaquinaria' => $reservasMaquinaria,
         ]);
     }
 
     /**
-     * Registra un nuevo pedido (material árido o alquiler de maquinaria) en transacción ACID.
+     * Registra un nuevo pedido (material árido con flete por viajes o alquiler de maquinaria con validación de horario).
      */
     public function store(Request $request)
     {
@@ -291,6 +329,8 @@ class PedidoController extends Controller
             'volumen_m3' => ['required_if:tipo_servicio,material', 'nullable', 'numeric', 'min:0.5'],
             'maquinaria_id' => ['required_if:tipo_servicio,maquinaria', 'nullable', 'exists:maquinarias,id'],
             'horas_alquiler' => ['required_if:tipo_servicio,maquinaria', 'nullable', 'numeric', 'min:1'],
+            'fecha_inicio' => ['required_if:tipo_servicio,maquinaria', 'nullable', 'date', 'after_or_equal:today'],
+            'hora_inicio' => ['required_if:tipo_servicio,maquinaria', 'nullable', 'date_format:H:i'],
             'direccion_entrega' => ['required', 'string', 'max:255'],
             'latitud_destino' => ['nullable', 'numeric'],
             'longitud_destino' => ['nullable', 'numeric'],
@@ -298,22 +338,76 @@ class PedidoController extends Controller
             'direccion_entrega.required' => 'Indica la ubicación o destino de entrega.',
             'volumen_m3.min' => 'La cantidad mínima es 0.5 m³.',
             'horas_alquiler.min' => 'El alquiler mínimo es 1 hora.',
+            'fecha_inicio.required_if' => 'Selecciona la fecha de inicio del alquiler.',
+            'fecha_inicio.after_or_equal' => 'La fecha de inicio no puede ser anterior a hoy.',
+            'hora_inicio.required_if' => 'Selecciona la hora de inicio del alquiler.',
         ]);
+
+        $esMaquinaria = $datos['tipo_servicio'] === 'maquinaria';
+        $inicioSolicitado = null;
+
+        if (! $esMaquinaria) {
+            $material = Material::findOrFail($datos['material_id']);
+            if ((float) $datos['volumen_m3'] > (float) $material->stock_m3) {
+                return back()->withInput()->withErrors([
+                    'volumen_m3' => 'La cantidad solicitada supera el stock disponible (' . number_format((float) $material->stock_m3, 0) . ' m³).',
+                ]);
+            }
+        } else {
+            $maquinaria = Maquinaria::with(['mantenimientos' => fn ($q) => $q->where('estado', 'pendiente')])
+                ->findOrFail($datos['maquinaria_id']);
+
+            $hoy = now()->startOfDay();
+            $tieneAtrasado = $maquinaria->mantenimientos->contains(function ($m) use ($hoy) {
+                return $m->fecha_programada && $m->fecha_programada->lt($hoy);
+            });
+
+            if ($maquinaria->estado === 'en_mantenimiento' || $tieneAtrasado) {
+                return back()->withInput()->withErrors([
+                    'maquinaria_id' => 'Esta maquinaria tiene mantenimiento atrasado o está en taller y no puede reservarse por el momento.',
+                ]);
+            }
+
+            $inicioSolicitado = \Carbon\Carbon::parse($datos['fecha_inicio'] . ' ' . $datos['hora_inicio'] . ':00');
+            $finSolicitado = $inicioSolicitado->copy()->addMinutes((int) round((float) $datos['horas_alquiler'] * 60));
+
+            $existentes = DetallePedidoMaquinaria::with('pedido')
+                ->where('maquinaria_id', $maquinaria->id)
+                ->whereHas('pedido', function ($q) {
+                    $q->whereNotIn('estado', ['cancelado', 'entregado'])
+                        ->whereNotNull('fecha_entrega_estimada');
+                })
+                ->get();
+
+            foreach ($existentes as $det) {
+                $iniEx = $det->pedido?->fecha_entrega_estimada;
+                if (! $iniEx) {
+                    continue;
+                }
+                $finEx = $iniEx->copy()->addMinutes((int) round((float) $det->horas_alquiler * 60));
+                if ($iniEx->lt($finSolicitado) && $finEx->gt($inicioSolicitado)) {
+                    return back()->withInput()->withErrors([
+                        'maquinaria_id' => 'La maquinaria seleccionada ya está reservada en ese horario. Elige otra hora o equipo.',
+                    ]);
+                }
+            }
+        }
 
         $codigo = 'CJ-' . random_int(2060, 9999);
         while (Pedido::where('codigo_pedido', $codigo)->exists()) {
             $codigo = 'CJ-' . random_int(2060, 9999);
         }
 
-        DB::transaction(function () use ($datos, $usuario, $codigo) {
-            $esMaquinaria = $datos['tipo_servicio'] === 'maquinaria';
-            $costoFlete = $esMaquinaria ? 0.00 : 25.00;
+        DB::transaction(function () use ($datos, $usuario, $codigo, $esMaquinaria, $inicioSolicitado) {
+            $viajes = $esMaquinaria ? 0 : (int) max(1, ceil((float) $datos['volumen_m3'] / 12));
+            $costoFlete = $esMaquinaria ? 0.00 : ($viajes * 25.00);
 
             $pedido = Pedido::create([
                 'codigo_pedido' => $codigo,
                 'cliente_id' => $usuario->id,
                 'maquinaria_transporte_id' => $esMaquinaria ? $datos['maquinaria_id'] : null,
                 'fecha_pedido' => now(),
+                'fecha_entrega_estimada' => $esMaquinaria ? $inicioSolicitado : null,
                 'direccion_entrega' => trim($datos['direccion_entrega']),
                 'latitud_destino' => $datos['latitud_destino'] ?? null,
                 'longitud_destino' => $datos['longitud_destino'] ?? null,
@@ -321,7 +415,7 @@ class PedidoController extends Controller
                 'estado' => 'solicitado',
             ]);
 
-            if ($datos['tipo_servicio'] === 'material') {
+            if (! $esMaquinaria) {
                 $material = Material::findOrFail($datos['material_id']);
                 $vol = (float) $datos['volumen_m3'];
 

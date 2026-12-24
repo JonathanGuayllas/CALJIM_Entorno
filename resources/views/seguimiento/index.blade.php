@@ -24,6 +24,7 @@
 
                     $etiquetasEstado = [
                         'solicitado' => ['Solicitado', 'low'],
+                        'programado' => ['Programado', 'info'],
                         'confirmado' => ['Confirmado', 'info'],
                         'cargado' => ['Cargado', 'purple'],
                         'en_transito' => ['En tránsito', 'info'],
@@ -61,7 +62,7 @@
                                 href="{{ route('seguimiento.index', ['filtro' => 'por_asignar']) }}"
                                 class="gps-filter-btn {{ $filtroActivo === 'por_asignar' ? 'active' : '' }}"
                             >
-                                Por asignar
+                                {{ $usuario->rol === 'admin' ? 'Por asignar' : 'Programados' }}
                             </a>
                             <a
                                 href="{{ route('seguimiento.index', ['filtro' => 'todos']) }}"

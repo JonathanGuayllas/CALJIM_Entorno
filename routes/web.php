@@ -54,6 +54,8 @@ Route::middleware('auth')->group(function () {
     Route::get('/jornadas', [JornadaController::class, 'index'])->name('jornadas.index');
     Route::post('/jornadas/ingreso', [JornadaController::class, 'registrarIngreso'])->name('jornadas.ingreso');
     Route::patch('/jornadas/{jornada}/salida', [JornadaController::class, 'registrarSalida'])->name('jornadas.salida');
+    Route::patch('/jornadas/{jornada}/revisar', [JornadaController::class, 'revisarJornada'])->name('jornadas.revisar');
+    Route::delete('/jornadas/{jornada}', [JornadaController::class, 'destroy'])->name('jornadas.destroy');
     Route::post('/jornadas/liquidar', [JornadaController::class, 'liquidarNomina'])->name('jornadas.liquidar');
     Route::get('/jornadas/nomina/{liquidacion}/pdf', [JornadaController::class, 'nominaPdf'])->name('jornadas.nomina.pdf');
     Route::get('/jornadas/exportar-csv', [JornadaController::class, 'exportCsv'])->name('jornadas.csv');
@@ -67,10 +69,13 @@ Route::middleware('auth')->group(function () {
     Route::get('/facturas/{factura}/pdf', [FacturaController::class, 'descargarPdf'])->name('facturas.pdf');
     Route::get('/mensajes', [MensajeController::class, 'index'])->name('mensajes.index');
     Route::post('/mensajes', [MensajeController::class, 'store'])->name('mensajes.store');
+    Route::post('/mensajes/{mensaje}/reenviar', [MensajeController::class, 'reenviarConductor'])->name('mensajes.reenviar');
     Route::patch('/mensajes/{mensaje}/leer', [MensajeController::class, 'marcarLeido'])->name('mensajes.leer');
     Route::get('/usuarios', [DashboardController::class, 'usuarios'])->name('usuarios.index');
     Route::post('/usuarios/operario', [DashboardController::class, 'storeOperario'])->name('usuarios.operario.store');
+    Route::put('/usuarios/{usuarioTarget}', [DashboardController::class, 'updateUsuario'])->name('usuarios.update');
     Route::patch('/usuarios/{usuarioTarget}/estado', [DashboardController::class, 'toggleEstado'])->name('usuarios.estado');
     Route::get('/perfil', [DashboardController::class, 'perfil'])->name('perfil.index');
     Route::put('/perfil', [DashboardController::class, 'updatePerfil'])->name('perfil.update');
+    Route::put('/perfil/password', [DashboardController::class, 'updatePassword'])->name('perfil.password');
 });

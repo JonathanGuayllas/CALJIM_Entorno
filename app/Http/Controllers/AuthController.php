@@ -146,6 +146,10 @@ class AuthController extends Controller
             ])
         ) {
             $request->session()->regenerate();
+            if (Auth::user()?->debe_cambiar_password) {
+                return redirect()->route('perfil.index')
+                    ->with('status', 'Bienvenido. Por seguridad, crea tu propia contraseña personal antes de continuar.');
+            }
             return redirect()->intended(route('inventario.index'));
         }
 

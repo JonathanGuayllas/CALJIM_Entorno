@@ -22,6 +22,7 @@ class Usuario extends Authenticatable
         'licencia_conducir',
         'tarifa_hora',
         'estado',
+        'debe_cambiar_password',
     ];
 
     protected $hidden = [
@@ -34,6 +35,7 @@ class Usuario extends Authenticatable
             'password' => 'hashed',
             'estado' => 'boolean',
             'tarifa_hora' => 'decimal:2',
+            'debe_cambiar_password' => 'boolean',
         ];
     }
 }

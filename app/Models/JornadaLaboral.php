@@ -15,8 +15,11 @@ class JornadaLaboral extends Model
         'fecha',
         'hora_entrada',
         'hora_salida',
+        'minutos_almuerzo',
         'horas_normales',
         'horas_extra',
+        'horas_extra_100',
+        'estado_revision',
         'observaciones',
     ];
 
@@ -24,8 +27,10 @@ class JornadaLaboral extends Model
     {
         return [
             'fecha' => 'date',
+            'minutos_almuerzo' => 'integer',
             'horas_normales' => 'decimal:2',
             'horas_extra' => 'decimal:2',
+            'horas_extra_100' => 'decimal:2',
         ];
     }
 
